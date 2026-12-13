@@ -346,8 +346,9 @@ ul{margin:6px 0 2px 18px}li{margin:3px 0;font-size:13px}
 
   <!-- MODO REAL -->
   <div class=card id=panelReal>
-    <h2>Conectar a tu Mikrotik</h2>
-    <p class=hint>Cyber4 se conecta por SSH a tu router, trae los logs de IPsec y los analiza.
+    <h2>Conectar por SSH (Mikrotik / RouterOS)</h2>
+    <p class=hint>Este modo es <b>SSH para Mikrotik</b>: se conecta al router, trae los logs de IPsec y los analiza.
+      Para <b>FortiGate, Aruba o ESXi</b> usa la pestaña <b>Syslog (push)</b> — detecta todos los fabricantes a la vez.
       Las credenciales no se suben al repositorio; solo se guardan en este equipo si marcas "recordar".</p>
     <div class=grid2>
       <div><label>Host / IP del router</label><input id=host placeholder="192.168.88.1"></div>
@@ -389,6 +390,7 @@ ul{margin:6px 0 2px 18px}li{margin:3px 0;font-size:13px}
       <button id=btnSysOn onclick="syslogOn()" style='display:inline-flex;align-items:center;gap:7px'><svg viewBox='0 0 24 24' width=14 height=14 fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d='M8 5v14l11-7z' fill='currentColor' stroke='none' /></svg>Iniciar receptor</button>
       <button id=btnSysOff onclick="syslogOff()" class=sec>Detener</button>
       <span id=msgSyslog class=msg></span></div>
+    <div id=sysFuentes style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"></div>
     <p class=hint style="margin-top:12px"><b>Cómo configurar el envío</b> (reemplaza &lt;IP&gt; por la IP de este equipo):</p>
     <pre style="background:#0b1119;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:11.5px;overflow:auto;color:#9fb3cf"># FortiGate
 config log syslogd setting
@@ -468,8 +470,13 @@ async function syslogOn(){const puerto=q('#sysPort').value||5514;
   if(sysTimer)clearInterval(sysTimer);sysTimer=setInterval(syslogPoll,2500);syslogPoll();}
 async function syslogOff(){if(sysTimer){clearInterval(sysTimer);sysTimer=null;}
   await fetch('/api/ipsec/syslog/detener',{method:'POST'});setMsg('#msgSyslog','Receptor detenido.');}
-async function syslogPoll(){const r=await fetch('/api/ipsec/syslog/estado');const d=await r.json();
+const VNOM={fortigate:'FortiGate',mikrotik:'Mikrotik',aruba:'Aruba CX',esxi:'VMware ESXi',cisco:'Cisco',strongswan:'strongSwan',generico:'Genérico'};
+async function syslogPoll(){const v=q('#sysVendor')?q('#sysVendor').value:'auto';
+  const r=await fetch('/api/ipsec/syslog/estado?vendor='+encodeURIComponent(v));const d=await r.json();
   const st=d.receptor||{};setMsg('#msgSyslog','UDP '+(st.puerto||'—')+' · recibidas '+(st.recibidas||0)+' · en buffer '+(st.en_buffer||0));
+  const fb=q('#sysFuentes');
+  if(fb){const ent=Object.entries(d.vendores||{});
+    fb.innerHTML=ent.length?'<b style="font-size:12px;color:var(--mut);align-self:center">Fuentes detectadas:</b> '+ent.sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<span style="background:rgba(79,217,255,.14);color:var(--teal);font-weight:700;font-size:12px;border-radius:7px;padding:4px 10px">${esc(VNOM[k]||k)} · ${n} ev</span>`).join(' '):'';}
   if(d.analisis)pintar(d.analisis);}
 /* ---- RouterOS API ---- */
 async function apiEstado(){const host=q('#apiHost').value.trim(),usuario=q('#apiUser').value.trim();

@@ -153,27 +153,44 @@ _PARSERS = {"fortigate": _fortigate, "cisco": _cisco, "strongswan": _strongswan,
             "aruba": _generico, "esxi": _generico, "generico": _generico}
 
 
+def _mikrotik(lineas):
+    import motor_ipsec
+    ev, _ = motor_ipsec.ingesta(lineas)
+    ev = motor_ipsec.detectar(ev)
+    for e in ev:
+        e["vendor"] = "mikrotik"
+    return ev
+
+
 def normalizar(lineas, vendor="auto"):
-    """Devuelve (eventos_canonicos, vendor_detectado)."""
+    """Devuelve (eventos_canonicos, vendor_detectado).
+
+    En modo 'auto' detecta el fabricante LÍNEA POR LÍNEA, así varios equipos
+    (FortiGate + Aruba + ESXi + Mikrotik) pueden mandar a la vez y se
+    reconocen todos juntos — multivendor real.
+    """
     if isinstance(lineas, str):
         lineas = lineas.splitlines()
     lineas = [l for l in lineas if l and l.strip()]
-    if vendor == "auto":
-        vendor = detectar_vendor(lineas)
-    if vendor == "mikrotik":
-        import motor_ipsec
-        ev, _ = motor_ipsec.ingesta(lineas)
-        ev = motor_ipsec.detectar(ev)
-        for e in ev:
-            e["vendor"] = "mikrotik"
-        return ev, vendor
-    parser = _PARSERS.get(vendor, _generico)
-    eventos = []
+    if vendor != "auto":
+        if vendor == "mikrotik":
+            return _mikrotik(lineas), vendor
+        parser = _PARSERS.get(vendor, _generico)
+        return [e for e in (parser(l) for l in lineas) if e], vendor
+    # auto: por línea
+    eventos, mikro = [], []
     for ln in lineas:
-        e = parser(ln)
+        v = detectar_vendor([ln])
+        if v == "mikrotik":
+            mikro.append(ln)
+            continue
+        e = _PARSERS.get(v, _generico)(ln)
         if e:
+            e["vendor"] = v           # etiqueta el fabricante real (aruba/esxi/cisco…)
             eventos.append(e)
-    return eventos, vendor
+    if mikro:
+        eventos.extend(_mikrotik(mikro))
+    return eventos, "auto (multi)"
 
 
 def analizar(lineas, servidor="dispositivo", vendor="auto"):

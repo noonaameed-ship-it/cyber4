@@ -45,20 +45,21 @@ class ReceptorSyslog:
         """Quita la cabecera BSD/RFC5424 y deja '<hh:mm:ss> <mensaje>'."""
         s = datagrama.strip()
         s = re.sub(r"^<\d+>", "", s)                      # prioridad <30>
-        # fecha BSD "Mon DD HH:MM:SS host " o ISO "2026-..T..Z host "
-        m = re.match(r"^([A-Z][a-z]{2}\s+\d{1,2}\s+)?(\d{2}:\d{2}:\d{2})\s+\S+\s+", s)
-        hora = ""
+        # Conserva el host (identifica al fabricante en Aruba/ESXi/Cisco…):
+        # "Mon DD HH:MM:SS host resto"  ó  "2026-..T..Z host resto"
+        hora, host = "", ""
+        m = re.match(r"^([A-Z][a-z]{2}\s+\d{1,2}\s+)?(\d{2}:\d{2}:\d{2})\s+(\S+)\s+", s)
         if m:
-            hora = m.group(2)
+            hora, host = m.group(2), m.group(3)
             s = s[m.end():]
         else:
-            m2 = re.match(r"^\S*T(\d{2}:\d{2}:\d{2})\S*\s+\S+\s+", s)
+            m2 = re.match(r"^\S*T(\d{2}:\d{2}:\d{2})\S*\s+(\S+)\s+", s)
             if m2:
-                hora = m2.group(1)
+                hora, host = m2.group(1), m2.group(2)
                 s = s[m2.end():]
         if not hora:
             hora = datetime.now().strftime("%H:%M:%S")
-        return f"{hora} {s}".strip()
+        return f"{hora} {host} {s}".strip()
 
     def _loop(self):
         while self.activo:
@@ -107,8 +108,14 @@ class ReceptorSyslog:
         lns = self.lineas()
         eventos, stats, incidentes, vend = vendors.analizar(lns, servidor=servidor,
                                                             vendor=vendor)
+        # desglose por fabricante (para ver todas las fuentes a la vez)
+        por_vendor = {}
+        for e in eventos:
+            v = e.get("vendor", "desconocido")
+            por_vendor[v] = por_vendor.get(v, 0) + 1
         return {"contexto": {"identidad": servidor, "peers_activos": [],
                              "fuente": "syslog", "vendor": vend,
+                             "vendores": por_vendor,
                              "recibidas": self.recibidas},
                 "stats": stats, "eventos": eventos,
                 "incidentes": incidentes, "lineas": lns}

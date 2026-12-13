@@ -215,14 +215,16 @@ def api_syslog_estado():
     import colectores, ipsec_web
     vendor = request.args.get("vendor", "auto")
     st = colectores.SYSLOG.estado()
+    vendores = {}
     if colectores.SYSLOG.lineas():
         r = colectores.SYSLOG.analizar(vendor=vendor)
+        vendores = r["contexto"].get("vendores", {})
         resp = ipsec_web._respuesta(
             "syslog · " + (r["contexto"].get("vendor") or "auto"),
             r["contexto"], r["stats"], r["incidentes"], r["eventos"], r["lineas"])
     else:
         resp = None
-    return jsonify({"receptor": st, "analisis": resp})
+    return jsonify({"receptor": st, "analisis": resp, "vendores": vendores})
 
 
 @app.route("/api/ipsec/api/estado", methods=["POST"])
