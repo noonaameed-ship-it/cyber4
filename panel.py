@@ -137,7 +137,31 @@ main{flex:1;min-width:0;display:flex;flex-direction:column;height:100vh;overflow
 iframe{width:100%;height:calc(100vh - 118px);border:0;border-radius:14px;background:var(--bg)}
 .scanbar{position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,var(--acc),transparent);animation:scan 5s linear infinite;opacity:.6}
 @keyframes scan{0%{transform:translateX(-35%);opacity:0}25%{opacity:.7}75%{opacity:.7}100%{transform:translateX(35%);opacity:0}}
+/* ======= SOC war-room FX ======= */
+.scroll{position:relative}
+.scroll::before{content:"";position:absolute;inset:0;background-image:linear-gradient(var(--grid,rgba(79,217,255,.04)) 1px,transparent 1px),linear-gradient(90deg,var(--grid,rgba(79,217,255,.04)) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;animation:grid 24s linear infinite;z-index:0}
+@keyframes grid{to{background-position:40px 40px}}
+.sec{position:relative;z-index:1}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:60;background:repeating-linear-gradient(0deg,rgba(0,0,0,.13) 0 1px,transparent 1px 3px);opacity:.28;mix-blend-mode:overlay}
+.logo b{text-shadow:0 0 16px rgba(79,217,255,.45)}.top h1{text-shadow:0 0 14px rgba(79,217,255,.16)}
+.cl.atk{text-shadow:0 0 10px rgba(255,93,110,.35)}
+/* ticker de amenazas */
+.ticker{height:32px;display:flex;align-items:center;overflow:hidden;background:var(--bg2);border-bottom:1px solid var(--line);position:relative}
+.ticker::before{content:"◉ LIVE FEED";position:absolute;left:0;top:0;bottom:0;display:flex;align-items:center;padding:0 14px;background:var(--bg2);color:var(--red);font:700 10.5px/1 'JetBrains Mono',ui-monospace,monospace;letter-spacing:1.3px;z-index:2;border-right:1px solid var(--line)}
+.ticker .in{display:inline-flex;gap:30px;white-space:nowrap;padding-left:120px;animation:tick 34s linear infinite;font:12px/1 'JetBrains Mono',ui-monospace,monospace;color:var(--ink2)}
+.ticker .in:hover{animation-play-state:paused}
+@keyframes tick{from{transform:translateX(50%)}to{transform:translateX(-100%)}}
+.ticker .ev b{color:var(--acc)}.ticker .ev.c b{color:var(--red)}
+/* secuencia de arranque */
+#boot{position:fixed;inset:0;background:#05070c;z-index:9999;display:flex;align-items:center;justify-content:center;transition:opacity .5s}
+#boot pre{font:13px/1.75 'JetBrains Mono',ui-monospace,monospace;color:var(--acc);text-shadow:0 0 12px rgba(79,217,255,.4)}
+#boot .cur{animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+/* alerta critica */
+body.alert .scanbar{background:linear-gradient(90deg,transparent,var(--red),transparent);opacity:1}
+body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:55;box-shadow:inset 0 0 130px -42px var(--red);animation:alertp 1.9s ease-in-out infinite}
+@keyframes alertp{0%,100%{opacity:.22}50%{opacity:.68}}
 </style></head><body>
+<div id=boot><pre id=bootln></pre></div>
 <aside class=side>
   <div class=logo onclick="go('resumen')">
     <svg class=mk viewBox="0 0 40 40" fill=none><path d="M20 3l14.7 8.5v17L20 37 5.3 28.5v-17L20 3z" stroke="currentColor" stroke-width=2.2 stroke-linejoin=round /><path d="M20 12v16M12.5 15.75l15 8.5M27.5 15.75l-15 8.5" stroke="currentColor" stroke-width=1.4 opacity=.55 /><circle cx=20 cy=20 r=3.4 fill="currentColor" /></svg>
@@ -166,10 +190,12 @@ iframe{width:100%;height:calc(100vh - 118px);border:0;border-radius:14px;backgro
       <div class=chip>⚡ <b><span id=cEps>0</span>/s</b></div>
       <div class=chip>Nivel <b id=cLevel>—</b></div>
       <div class=live><span class=pulse></span>EN VIVO</div>
+      <button class=tbtn id=palBtn onclick="cyclePal()" title="Cambiar paleta">◑</button>
       <button class=tbtn id=themeBtn onclick="toggleTheme()" title="Tema">☾</button>
     </div>
     <div class=scanbar></div>
   </div>
+  <div class=ticker><div class=in id=tickerIn></div></div>
   <div class=scroll>
     <section class="sec on" id=s_resumen>
       <div class=bento>
@@ -248,6 +274,8 @@ function stream(){const s=D.web.stats;const dP=Math.max(0,s.procesados-prev.proc
 function render(){if(!D)return;const w=D.web,s=w.stats;
   const lvl=s.criticos?['CRÍTICO','var(--red)']:s.incidentes?['ELEVADO','var(--amb)']:['NORMAL','var(--grn)'];
   ce('cLevel').textContent=lvl[0];ce('cLevel').style.color=lvl[1];ce('navWeb').textContent=s.incidentes;
+  document.body.classList.toggle('alert',s.criticos>0);
+  {const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);ticker(w.incidentes,ipP);}
   if(cur==='resumen'){
     animNum(ce('kPet'),s.procesados);animNum(ce('kAtk'),s.ataques);animNum(ce('kInc'),s.incidentes);animNum(ce('kCrit'),s.criticos);
     delta(ce('dPet'),s.procesados,prev.proc||s.procesados);delta(ce('dAtk'),s.ataques,prev.atk||s.ataques);delta(ce('dInc'),s.incidentes,prev.inc||s.incidentes);delta(ce('dCrit'),s.criticos,prev.crit||s.criticos);
@@ -319,6 +347,24 @@ function applyTheme(t){const light=t==='light';document.documentElement.setAttri
   Object.values(C).forEach(c=>{try{c.dispose()}catch(e){}});C={};mapReady=false;render();if(cur==='mapa')setTimeout(initMapa,20);}
 function toggleTheme(){applyTheme(document.documentElement.getAttribute('data-theme')==='light'?'dark':'light');}
 (function(){let t='dark';try{t=localStorage.getItem('c4theme')||'dark'}catch(e){}document.documentElement.setAttribute('data-theme',t);const b=ce('themeBtn');if(b)b.textContent=t==='light'?'☀':'☾';})();
+/* ticker de amenazas */
+function ticker(inc,ipP){const el=ce('tickerIn');if(!el)return;
+  const items=(inc||[]).slice(0,14).map(i=>`<span class="ev ${i.sev==='Crítica'?'c':''}">${FLAG[ipP[i.ip]]||'🌐'} <b>${esc(i.ip)}</b> · ${esc((i.tipos||[])[0]||'evento')} · ${esc(i.mitre)} · ${esc(ipP[i.ip]||'—')}</span>`);
+  const html=items.length?items.join('<span style=color:var(--mut);opacity:.5> ◦ </span>'):'<span style=color:var(--mut)>sistema estable · sin incidentes</span>';
+  if(el.dataset.h!==html){el.dataset.h=html;el.innerHTML=html+'<span style=padding:0 15px;color:var(--mut)>◦</span>'+html;}}
+/* paleta en vivo */
+const PAL=[['#4fd9ff','#22d3ee'],['#2be88b','#15c680'],['#ff5cf0','#e24ed0'],['#ffb340','#f59e0b'],['#a78bfa','#8b5cf6'],['#ff5d6e','#e23b50']];
+let palI=0;
+function applyPal(){const[a,b]=PAL[palI];const r=document.documentElement.style;
+  r.setProperty('--acc',a);r.setProperty('--acc2',b);r.setProperty('--accSoft',a+'22');r.setProperty('--grid',a+'0a');
+  Object.values(C).forEach(c=>{try{c.dispose()}catch(e){}});C={};mapReady=false;render();if(cur==='mapa')setTimeout(initMapa,20);}
+function cyclePal(){palI=(palI+1)%PAL.length;try{localStorage.setItem('c4pal',palI)}catch(e){}applyPal();}
+(function(){try{palI=+(localStorage.getItem('c4pal')||0)||0}catch(e){}if(palI)applyPal();})();
+/* secuencia de arranque */
+(function(){const el=ce('bootln'),box=ce('boot');if(!el||!box)return;
+  const L=['cyber4@soc:~$ init --engines','[ OK ] motor_web .......... online','[ OK ] motor_ipsec ........ online','[ OK ] ia (isolation-forest) loaded','[ OK ] mitre att&ck ....... 5 tácticas','[ OK ] geoip .............. 20 regiones','[ OK ] world map .......... loaded','cyber4@soc:~$ launch --dashboard'];
+  let i=0,txt='';(function ln(){if(i<L.length){txt+=L[i]+'\n';el.textContent=txt;i++;setTimeout(ln,190);}
+   else{el.innerHTML=esc(txt)+'<span class=cur>█</span>';setTimeout(()=>{box.style.opacity=0;setTimeout(()=>box.remove(),500);},480);}})();})();
 setInterval(()=>{ce('cClock').textContent=new Date().toLocaleTimeString('es-PE',{hour12:false});},1000);
 window.addEventListener('resize',()=>Object.values(C).forEach(c=>{try{c.resize()}catch(e){}}));
 const stl=document.createElement('style');stl.textContent='.flow{animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-22}}';document.head.appendChild(stl);
