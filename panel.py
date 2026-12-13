@@ -2,13 +2,12 @@
 """
 Cyber4 · app unificada (SOC) — consola de operaciones
 =====================================================
-Una sola aplicación, estilo producto SIEM comercial: barra lateral, datos
-densos y en movimiento (contadores animados, flujo de eventos en vivo,
-sparklines, consola animada, mapa mundial de amenazas), con tema grafito
-profesional y modo claro.
+Producto SOC con barra lateral de secciones, iconos de línea, tema grafito
+profesional (acento cyan) + modo claro, y datos en movimiento: contadores
+animados, flujo de eventos en vivo, sparklines, consola animada, mapa mundial.
 
-Secciones: Resumen · Mapa de amenazas · Tráfico web · VPN/IPsec · Pipeline ·
-Consola en vivo · MITRE.  Consume /api/panel.  Se activa con panel.registrar(app, VIVO).
+Secciones: Resumen · Mapa de amenazas · Tráfico web · VPN/IPsec · MITRE ·
+Consola en vivo · Cómo funciona. Consume /api/panel.
 """
 from flask import request, jsonify, Response, send_file
 import geoip
@@ -40,156 +39,157 @@ _PAGINA = r"""<!doctype html><html lang=es><head><meta charset=utf-8>
 <title>Cyber4 · SOC</title>
 <script src="/echarts.min.js"></script>
 <style>
-:root{--bg:#090d14;--bg2:#0c1019;--card:#111826;--card2:#0e1420;--elev:#141d2e;
---line:#1c2638;--line2:#2a3750;--ink:#e9eff9;--ink2:#c3cedf;--mut:#8493ab;
---acc:#5b8cff;--acc2:#37e0d6;--red:#ff4d5e;--amb:#ffab38;--blue:#39a7ff;--grn:#2ddf9b;--vio:#a78bfa;
---glow:0 0 0 1px rgba(91,140,255,.0),0 8px 30px -12px rgba(0,0,0,.6);
---accGrad:linear-gradient(135deg,#5b8cff,#37e0d6)}
-:root[data-theme=light]{--bg:#f4f6fb;--bg2:#ffffff;--card:#ffffff;--card2:#f7f9fd;--elev:#ffffff;
---line:#e6eaf2;--line2:#d4dae6;--ink:#0d1420;--ink2:#2e3a4d;--mut:#64718a;
---acc:#3a6df0;--acc2:#0fb6c2;--red:#e23b50;--amb:#c77d12;--blue:#2f7fe0;--grn:#0ea06b}
+:root{--bg:#080a0f;--bg2:#0b0d13;--panel:#0e1119;--panel2:#0c0e15;--elev:#141824;
+--line:#1a1f2b;--line2:#273041;--ink:#f3f6fb;--ink2:#c7d1e0;--mut:#7c8798;
+--acc:#4fd9ff;--acc2:#22d3ee;--accSoft:rgba(79,217,255,.12);
+--red:#ff5d6e;--amb:#ffb340;--grn:#34d399;--blue:#5b9bff;--vio:#a78bfa;
+--sh:0 10px 30px -18px rgba(0,0,0,.7)}
+:root[data-theme=light]{--bg:#f3f6fb;--bg2:#ffffff;--panel:#ffffff;--panel2:#f6f8fc;--elev:#ffffff;
+--line:#e7ebf3;--line2:#d6dde9;--ink:#0c1220;--ink2:#2a3650;--mut:#64718a;
+--acc:#0aa8d6;--acc2:#0891b2;--accSoft:rgba(10,168,214,.10);
+--red:#e23b50;--amb:#c7820b;--grn:#0ea06b;--blue:#2f6fe0;--sh:0 10px 28px -20px rgba(20,40,80,.3)}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Inter',system-ui,'Segoe UI',Arial;color:var(--ink);min-height:100vh;display:flex;
-background:var(--bg);-webkit-font-smoothing:antialiased;transition:background .25s}
+body{font-family:'Inter','Segoe UI',system-ui,Arial;color:var(--ink);min-height:100vh;display:flex;
+background:radial-gradient(900px 500px at 82% -8%,rgba(79,217,255,.07),transparent),var(--bg);
+-webkit-font-smoothing:antialiased;transition:background .25s}
 ::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:var(--line2);border-radius:6px}
-/* rail */
-.rail{width:70px;background:var(--bg2);border-right:1px solid var(--line);display:flex;flex-direction:column;
-align-items:center;padding:14px 0;gap:3px;position:sticky;top:0;height:100vh;z-index:20}
-.brand{width:40px;height:40px;margin-bottom:16px;cursor:pointer;color:var(--acc)}
-.brand .sweep{transform-origin:24px 24px;animation:radar 2.6s linear infinite}
-@keyframes radar{to{transform:rotate(360deg)}}
-.ico{width:46px;height:44px;border-radius:12px;display:grid;place-items:center;color:var(--mut);font-size:18px;
-cursor:pointer;transition:.16s;position:relative}
-.ico:hover{background:var(--card);color:var(--ink)}
-.ico.on{color:var(--acc)}.ico.on::before{content:"";position:absolute;left:-14px;top:9px;bottom:9px;width:3px;border-radius:3px;background:var(--accGrad)}
-.ico.on{background:linear-gradient(135deg,rgba(91,140,255,.16),rgba(55,224,214,.05))}
-.ico .tip{position:absolute;left:52px;background:var(--elev);border:1px solid var(--line);padding:5px 10px;border-radius:8px;font-size:12px;white-space:nowrap;opacity:0;pointer-events:none;transition:.15s;color:var(--ink);z-index:40}
-.ico:hover .tip{opacity:1}
+a{text-decoration:none;color:inherit}
+/* sidebar */
+.side{width:236px;flex-shrink:0;background:var(--bg2);border-right:1px solid var(--line);
+display:flex;flex-direction:column;padding:16px 12px;gap:3px;position:sticky;top:0;height:100vh;overflow:auto}
+.logo{display:flex;align-items:center;gap:11px;padding:4px 8px 16px;cursor:pointer}
+.logo .mk{width:34px;height:34px;color:var(--acc);flex-shrink:0}
+.logo b{font-size:17px;letter-spacing:.3px;font-weight:800}.logo .tg{font-size:9.5px;color:var(--mut);letter-spacing:1.4px;font-weight:600}
+.grp{font-size:10px;color:var(--mut);font-weight:700;letter-spacing:1.2px;padding:14px 10px 6px;text-transform:uppercase}
+.item{display:flex;align-items:center;gap:12px;padding:9px 11px;border-radius:10px;color:var(--mut);
+font-size:13.5px;font-weight:500;cursor:pointer;transition:.14s;position:relative}
+.item .ic{width:19px;height:19px;flex-shrink:0;display:grid;place-items:center}
+.item .ic svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.item:hover{background:var(--panel);color:var(--ink)}
+.item.on{background:var(--accSoft);color:var(--acc);font-weight:600}
+.item.on::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--acc)}
+.item .badge{margin-left:auto;background:var(--red);color:#fff;font-size:10px;font-weight:700;border-radius:20px;padding:1px 7px;min-width:18px;text-align:center}
+.side .foot{margin-top:auto;padding-top:12px;border-top:1px solid var(--line)}
 /* shell */
 main{flex:1;min-width:0;display:flex;flex-direction:column;height:100vh;overflow:hidden}
-.top{display:flex;align-items:center;gap:14px;padding:13px 24px;border-bottom:1px solid var(--line);background:var(--bg2);position:relative}
-.top::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(91,140,255,.5),transparent);animation:scan 6s linear infinite}
-@keyframes scan{0%{transform:translateX(-30%);opacity:0}20%{opacity:1}80%{opacity:1}100%{transform:translateX(30%);opacity:0}}
-.top h1{font-size:16px;font-weight:700;letter-spacing:.2px}.crumb{color:var(--mut);font-size:12.5px}
-.chipbar{margin-left:auto;display:flex;align-items:center;gap:10px}
-.chip{display:flex;align-items:center;gap:7px;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:6px 11px;font-size:12px;color:var(--ink2)}
-.chip b{color:var(--ink)}
-.live{display:flex;align-items:center;gap:7px;color:var(--grn);font-size:12px;font-weight:600}
-.pulse{width:8px;height:8px;border-radius:50%;background:var(--grn);box-shadow:0 0 0 0 rgba(45,223,155,.6);animation:pl 1.5s infinite}
-@keyframes pl{0%{box-shadow:0 0 0 0 rgba(45,223,155,.5)}70%{box-shadow:0 0 0 7px rgba(45,223,155,0)}100%{box-shadow:0 0 0 0 rgba(45,223,155,0)}}
-.tbtn{width:36px;height:36px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--mut);cursor:pointer;font-size:15px;display:grid;place-items:center}
-.tbtn:hover{color:var(--ink);background:var(--card)}
-.scroll{flex:1;overflow:auto;padding:20px 24px;scroll-behavior:smooth}
+.top{display:flex;align-items:center;gap:14px;padding:13px 26px;border-bottom:1px solid var(--line);background:var(--bg2);position:relative}
+.top h1{font-size:17px;font-weight:800;letter-spacing:-.2px}.crumb{color:var(--mut);font-size:12.5px}
+.search{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 12px;width:230px;color:var(--mut)}
+.search input{background:none;border:0;outline:0;color:var(--ink);font-size:13px;width:100%}
+.chipbar{margin-left:auto;display:flex;align-items:center;gap:9px}
+.chip{display:flex;align-items:center;gap:7px;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:6px 11px;font-size:12px;color:var(--ink2)}
+.chip b{color:var(--ink);font-variant-numeric:tabular-nums}
+.live{display:flex;align-items:center;gap:7px;color:var(--grn);font-size:11.5px;font-weight:700;letter-spacing:.4px}
+.pulse{width:8px;height:8px;border-radius:50%;background:var(--grn);box-shadow:0 0 0 0 rgba(52,211,153,.6);animation:pl 1.5s infinite}
+@keyframes pl{0%{box-shadow:0 0 0 0 rgba(52,211,153,.5)}70%{box-shadow:0 0 0 7px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
+.tbtn{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--mut);cursor:pointer;font-size:15px;display:grid;place-items:center}
+.tbtn:hover{color:var(--ink)}
+.scroll{flex:1;overflow:auto;padding:22px 26px}
 .sec{display:none}.sec.on{display:block;animation:fade .32s ease}
-@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-/* grid */
-.bento{display:grid;grid-template-columns:repeat(12,1fr);gap:13px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px 17px;position:relative;box-shadow:var(--glow)}
+@keyframes fade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* grid + cards */
+.bento{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px;position:relative;box-shadow:var(--sh)}
 .card.pad0{padding:0;overflow:hidden}
-.card h3{font-size:11px;color:var(--mut);font-weight:700;margin-bottom:11px;letter-spacing:.7px;text-transform:uppercase;display:flex;align-items:center;gap:7px}
+.card h3{font-size:11px;color:var(--mut);font-weight:700;margin-bottom:12px;letter-spacing:.8px;text-transform:uppercase;display:flex;align-items:center;gap:8px}
 .col2{grid-column:span 2}.col3{grid-column:span 3}.col4{grid-column:span 4}.col5{grid-column:span 5}.col6{grid-column:span 6}.col7{grid-column:span 7}.col8{grid-column:span 8}.col12{grid-column:span 12}
 @media(max-width:1050px){.col2,.col3,.col4,.col5,.col6,.col7,.col8{grid-column:span 6}}
 @media(max-width:620px){.col2,.col3,.col4,.col5,.col6,.col7,.col8{grid-column:span 12}}
-/* kpi */
-.kpi .n{font-size:32px;font-weight:800;line-height:1;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
-.kpi .l{color:var(--mut);font-size:11.5px;margin-top:5px;text-transform:uppercase;letter-spacing:.5px}
-.kpi .foot{display:flex;align-items:center;justify-content:space-between;margin-top:10px}
-.delta{font-size:11.5px;font-weight:700;display:flex;align-items:center;gap:3px}
-.spark{width:84px;height:26px}
-.ch{width:100%;height:230px}.ch.sm{height:150px}.ch.big{height:62vh;min-height:440px}
-.pill{font-size:10.5px;padding:3px 9px;border-radius:20px;font-weight:700;white-space:nowrap;letter-spacing:.3px}
-/* tables */
+/* kpi con glow de color */
+.kpi{border:1px solid transparent;background:
+ linear-gradient(var(--panel),var(--panel)) padding-box,
+ linear-gradient(135deg,var(--kc,var(--acc)),transparent 70%) border-box}
+.kpi::after{content:"";position:absolute;inset:0;border-radius:16px;box-shadow:0 0 50px -24px var(--kc,var(--acc));pointer-events:none}
+.kpi .n{font-size:34px;font-weight:800;line-height:1;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.kpi .l{color:var(--mut);font-size:11px;margin-top:5px;text-transform:uppercase;letter-spacing:.6px;font-weight:600}
+.kpi .foot{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
+.delta{font-size:11.5px;font-weight:700}.spark{width:88px;height:26px}
+.ch{width:100%;height:230px}.ch.sm{height:152px}.ch.big{height:62vh;min-height:440px}
+.pill{font-size:10.5px;padding:3px 9px;border-radius:20px;font-weight:700;white-space:nowrap;letter-spacing:.2px}
+/* tabla */
 .tbl{width:100%;border-collapse:collapse;font-size:12.5px}
-.tbl th{text-align:left;color:var(--mut);font-weight:600;font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;padding:7px 10px;border-bottom:1px solid var(--line)}
-.tbl td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
-.tbl tr:last-child td{border-bottom:0}.tbl tbody tr{transition:background .15s}.tbl tbody tr:hover{background:var(--card2)}
+.tbl th{text-align:left;color:var(--mut);font-weight:600;font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.tbl td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}.tbl tbody tr{transition:background .15s}.tbl tbody tr:hover{background:var(--panel2)}
 .mono{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
 .flag{font-size:15px;margin-right:6px}
-.mini{height:6px;border-radius:4px;background:var(--line);overflow:hidden;min-width:70px}.mini>i{display:block;height:100%;transition:width .5s}
-.srv{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.mini{height:6px;border-radius:4px;background:var(--line);overflow:hidden;min-width:60px}.mini>i{display:block;height:100%;transition:width .5s}
+.srv{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .srv .r{display:flex;justify-content:space-between;align-items:center}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
-.tag{font-size:10.5px;color:var(--mut);background:var(--card2);border:1px solid var(--line);border-radius:6px;padding:2px 7px;margin-right:4px;display:inline-block}
+.tag{font-size:10.5px;color:var(--mut);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:2px 7px;margin-right:4px;display:inline-block}
 .legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--mut);font-size:12px;margin-top:10px}
 /* consola */
-.console{background:#06090f;border:1px solid var(--line);border-radius:12px;padding:12px 15px;font-family:'JetBrains Mono',ui-monospace,Menlo,monospace;font-size:12.5px;height:64vh;overflow:auto}
-.cl{padding:3px 0;white-space:nowrap;border-bottom:1px solid rgba(255,255,255,.03)}
-.cl.in{animation:slin .4s ease}@keyframes slin{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
-.cl .t{color:#4a627f}.cl .ip{color:#7fb0ff}.cl.atk{color:#ff93a0}.cl.ok{color:#79b89f}.cl .b{background:#1a2740;border-radius:4px;padding:0 5px;margin-left:4px}
+.console{background:#05070c;border:1px solid var(--line);border-radius:12px;padding:12px 15px;font-family:'JetBrains Mono',ui-monospace,Menlo,monospace;font-size:12.5px;height:64vh;overflow:auto}
+.cl{padding:3px 0;white-space:nowrap}.cl.in{animation:slin .4s ease}@keyframes slin{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+.cl .t{color:#48607d}.cl .ip{color:#73b4ff}.cl.atk{color:#ff93a0}.cl.ok{color:#79b89f}.cl .b{background:#131c2d;border-radius:4px;padding:0 5px;margin-left:4px}
 /* pipeline */
 .pipe{display:flex;align-items:stretch;gap:0;flex-wrap:wrap}
-.stage{flex:1;min-width:150px;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:16px;text-align:center}
-.stage .e{font-size:24px}.stage h4{margin:8px 0 5px;font-size:14px}.stage p{color:var(--mut);font-size:12px;line-height:1.45}
+.stage{flex:1;min-width:150px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:16px;text-align:center}
+.stage .e{color:var(--acc)}.stage .e svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.6}
+.stage h4{margin:9px 0 5px;font-size:14px}.stage p{color:var(--mut);font-size:12px;line-height:1.45}
 .arrow{align-self:center;color:var(--acc);font-size:20px;padding:0 6px;animation:ar 1.5s infinite}
-@keyframes ar{0%,100%{opacity:.35;transform:translateX(0)}50%{opacity:1;transform:translateX(3px)}}
+@keyframes ar{0%,100%{opacity:.3;transform:translateX(0)}50%{opacity:1;transform:translateX(3px)}}
 .mitreG{display:grid;grid-template-columns:repeat(5,1fr);gap:11px}@media(max-width:900px){.mitreG{grid-template-columns:repeat(2,1fr)}}
-.mcell{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:13px;border-top:3px solid var(--line2)}
-.mcell.on{border-top-color:var(--red);box-shadow:0 0 0 1px rgba(255,77,94,.22)}
-.mcell .tac{color:var(--mut);font-size:11px}.mcell .tec{font-weight:800;margin:3px 0;font-size:15px}.mcell .d{color:var(--mut);font-size:11.5px;margin-top:6px}
+.mcell{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:13px;border-top:3px solid var(--line2)}
+.mcell.on{border-top-color:var(--red);box-shadow:0 0 30px -18px var(--red)}
+.mcell .tac{color:var(--mut);font-size:11px}.mcell .tec{font-weight:800;margin:3px 0;font-size:15px;color:var(--acc)}.mcell .d{color:var(--mut);font-size:11.5px;margin-top:6px}
 iframe{width:100%;height:calc(100vh - 118px);border:0;border-radius:14px;background:var(--bg)}
+.scanbar{position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,var(--acc),transparent);animation:scan 5s linear infinite;opacity:.6}
+@keyframes scan{0%{transform:translateX(-35%);opacity:0}25%{opacity:.7}75%{opacity:.7}100%{transform:translateX(35%);opacity:0}}
 </style></head><body>
-<div class=rail>
-  <svg class=brand viewBox="0 0 48 48" fill="none" stroke="currentColor" onclick="go('resumen')">
-    <circle cx=24 cy=24 r=19 stroke-width=2 opacity=.85/><circle cx=24 cy=24 r=11.5 stroke-width=1.3 opacity=.4/>
-    <circle cx=24 cy=24 r=4 stroke-width=1.3 opacity=.6/>
-    <line x1=24 y1=4 x2=24 y2=44 stroke-width=.8 opacity=.16/><line x1=4 y1=24 x2=44 y2=24 stroke-width=.8 opacity=.16/>
-    <g class=sweep><path d="M24 24L43 15" stroke-width=2.4 stroke-linecap=round/><circle cx=43 cy=15 r=2.6 fill=currentColor stroke=none/></g>
-  </svg>
-  <div class="ico on" data-s=resumen onclick="go('resumen')">▦<span class=tip>Resumen</span></div>
-  <div class=ico data-s=mapa onclick="go('mapa')">🌍<span class=tip>Mapa de amenazas</span></div>
-  <div class=ico data-s=web onclick="go('web')">🛡<span class=tip>Tráfico web</span></div>
-  <div class=ico data-s=vpn onclick="go('vpn')">🔐<span class=tip>VPN / IPsec</span></div>
-  <div class=ico data-s=pipe onclick="go('pipe')">🔧<span class=tip>Cómo funciona</span></div>
-  <div class=ico data-s=consola onclick="go('consola')">🖥<span class=tip>Consola en vivo</span></div>
-  <div class=ico data-s=mitre onclick="go('mitre')">🎯<span class=tip>MITRE ATT&CK</span></div>
-</div>
+<aside class=side>
+  <div class=logo onclick="go('resumen')">
+    <svg class=mk viewBox="0 0 40 40" fill=none><path d="M20 3l14.7 8.5v17L20 37 5.3 28.5v-17L20 3z" stroke="currentColor" stroke-width=2.2 stroke-linejoin=round /><path d="M20 12v16M12.5 15.75l15 8.5M27.5 15.75l-15 8.5" stroke="currentColor" stroke-width=1.4 opacity=.55 /><circle cx=20 cy=20 r=3.4 fill="currentColor" /></svg>
+    <div><b>Cyber4</b><div class=tg>SOC · 100% LOCAL</div></div>
+  </div>
+  <div class=grp>Monitoreo</div>
+  <a class="item on" data-s=resumen onclick="go('resumen')"><span class=ic><svg viewBox="0 0 24 24"><rect x=3 y=3 width=7 height=7 rx=1.6 /><rect x=14 y=3 width=7 height=7 rx=1.6 /><rect x=3 y=14 width=7 height=7 rx=1.6 /><rect x=14 y=14 width=7 height=7 rx=1.6 /></svg></span>Resumen</a>
+  <a class=item data-s=mapa onclick="go('mapa')"><span class=ic><svg viewBox="0 0 24 24"><circle cx=12 cy=12 r=9 /><path d="M3 12h18" /><path d="M12 3c2.6 2.4 4 5.6 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.6-4-9s1.4-6.6 4-9z" /></svg></span>Mapa de amenazas</a>
+  <a class=item data-s=web onclick="go('web')"><span class=ic><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z" /></svg></span>Tráfico web<span class=badge id=navWeb>0</span></a>
+  <div class=grp>Defensa</div>
+  <a class=item data-s=vpn onclick="go('vpn')"><span class=ic><svg viewBox="0 0 24 24"><rect x=4 y=10 width=16 height=11 rx=2 /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg></span>VPN / IPsec</a>
+  <a class=item data-s=mitre onclick="go('mitre')"><span class=ic><svg viewBox="0 0 24 24"><circle cx=12 cy=12 r=9 /><circle cx=12 cy=12 r=4.6 /><path d="M12 3v3M12 18v3M3 12h3M18 12h3" /></svg></span>MITRE ATT&CK</a>
+  <div class=grp>Sistema</div>
+  <a class=item data-s=consola onclick="go('consola')"><span class=ic><svg viewBox="0 0 24 24"><rect x=3 y=4 width=18 height=16 rx=2.4 /><path d="M7 9l3 3-3 3M13 15h4" /></svg></span>Consola en vivo</a>
+  <a class=item data-s=pipe onclick="go('pipe')"><span class=ic><svg viewBox="0 0 24 24"><circle cx=6 cy=6 r=2.4 /><circle cx=6 cy=18 r=2.4 /><circle cx=18 cy=12 r=2.4 /><path d="M6 8.4v7.2M8.2 7.2l7.6 3.6M8.2 16.8l7.6-3.6" /></svg></span>Cómo funciona</a>
+  <div class=foot>
+    <a class=item href="/clasico"><span class=ic><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10" /></svg></span>Dashboard clásico</a>
+  </div>
+</aside>
 <main>
   <div class=top>
     <h1 id=secTitle>Resumen</h1><span class=crumb>· SOC Cyber4</span>
+    <div class=search><svg width=15 height=15 viewBox="0 0 24 24" fill=none stroke="var(--mut)" stroke-width=2><circle cx=11 cy=11 r=7 /><path d="M21 21l-4-4" /></svg><input id=q placeholder="Buscar IP o técnica…" oninput="render()"></div>
     <div class=chipbar>
-      <div class=chip>🌐 <b id=cClock>--:--:--</b></div>
-      <div class=chip>⚡ <b><span id=cEps>0</span>/s</b> eventos</div>
-      <div class=chip>🛡 Nivel <b id=cLevel>—</b></div>
+      <div class=chip>🕑 <b id=cClock>--:--:--</b></div>
+      <div class=chip>⚡ <b><span id=cEps>0</span>/s</b></div>
+      <div class=chip>Nivel <b id=cLevel>—</b></div>
       <div class=live><span class=pulse></span>EN VIVO</div>
-      <button class=tbtn id=themeBtn onclick="toggleTheme()" title="Tema claro/oscuro">☾</button>
+      <button class=tbtn id=themeBtn onclick="toggleTheme()" title="Tema">☾</button>
     </div>
+    <div class=scanbar></div>
   </div>
   <div class=scroll>
-    <!-- RESUMEN -->
     <section class="sec on" id=s_resumen>
       <div class=bento>
-        <div class="card col3 kpi"><div class=n id=kPet>0</div><div class=l>Peticiones</div>
-          <div class=foot><span class=delta id=dPet></span><svg class=spark id=spPet></svg></div></div>
-        <div class="card col3 kpi"><div class=n id=kAtk style=color:var(--amb)>0</div><div class=l>Eventos de ataque</div>
-          <div class=foot><span class=delta id=dAtk></span><svg class=spark id=spAtk></svg></div></div>
-        <div class="card col3 kpi"><div class=n id=kInc>0</div><div class=l>Incidentes</div>
-          <div class=foot><span class=delta id=dInc></span><svg class=spark id=spInc></svg></div></div>
-        <div class="card col3 kpi"><div class=n id=kCrit style=color:var(--red)>0</div><div class=l>Críticos</div>
-          <div class=foot><span class=delta id=dCrit></span><span class=mono style=color:var(--mut);font-size:11px id=kTasa>0%</span></div></div>
-
-        <div class="card col8"><h3>⚡ Flujo de eventos en vivo</h3><div class="ch sm" id=cEpsChart></div></div>
+        <div class="card col3 kpi" style="--kc:var(--blue)"><div class=n id=kPet>0</div><div class=l>Peticiones</div><div class=foot><span class=delta id=dPet></span><svg class=spark id=spPet></svg></div></div>
+        <div class="card col3 kpi" style="--kc:var(--amb)"><div class=n id=kAtk style=color:var(--amb)>0</div><div class=l>Eventos de ataque</div><div class=foot><span class=delta id=dAtk></span><svg class=spark id=spAtk></svg></div></div>
+        <div class="card col3 kpi" style="--kc:var(--acc)"><div class=n id=kInc>0</div><div class=l>Incidentes</div><div class=foot><span class=delta id=dInc></span><svg class=spark id=spInc></svg></div></div>
+        <div class="card col3 kpi" style="--kc:var(--red)"><div class=n id=kCrit style=color:var(--red)>0</div><div class=l>Críticos</div><div class=foot><span class=delta id=dCrit></span><span class=mono style=color:var(--mut);font-size:11px id=kTasa>0%</span></div></div>
+        <div class="card col8"><h3>Flujo de eventos en vivo</h3><div class="ch sm" id=cEpsChart></div></div>
         <div class="card col4"><h3>Salud del sistema</h3><div class="ch sm" id=cGauge></div></div>
-
         <div class="card col4"><h3>Tipos de ataque</h3><div class=ch id=cTipos></div></div>
-        <div class="card col4"><h3>🌍 Orígenes por país</h3><div class=ch id=cPais></div></div>
+        <div class="card col4"><h3>Orígenes por país</h3><div class=ch id=cPais></div></div>
         <div class="card col4"><h3>Servidores</h3><div id=srvBox style="display:flex;flex-direction:column;gap:9px"></div></div>
-
-        <div class="card col12"><h3>Incidentes activos</h3>
-          <table class=tbl><thead><tr><th>Severidad</th><th>Origen</th><th>País</th><th>Técnica</th><th>Eventos</th><th>Confianza</th><th>Hora</th></tr></thead>
-          <tbody id=incTbody></tbody></table></div>
+        <div class="card col12"><h3>Incidentes activos</h3><table class=tbl><thead><tr><th>Severidad</th><th>Origen</th><th>País</th><th>Técnica</th><th>Eventos</th><th>Confianza</th><th>Hora</th></tr></thead><tbody id=incTbody></tbody></table></div>
       </div>
     </section>
-    <!-- MAPA -->
     <section class=sec id=s_mapa>
-      <div class="card pad0"><div style="padding:14px 17px 4px"><h3 style=margin:0>🌍 Mapa mundial de amenazas · origen de los ataques → Lima</h3></div>
+      <div class="card pad0"><div style="padding:15px 18px 4px"><h3 style=margin:0>Mapa mundial de amenazas · origen de los ataques → Lima</h3></div>
         <div class="ch big" id=cMapa></div>
-        <div class=legend style="padding:0 17px 14px">
-          <span><span class=dot style="background:var(--acc)"></span>Nuestra sede (Lima)</span>
-          <span><span class=dot style="background:#ff4d5e"></span>Crítica</span>
-          <span><span class=dot style="background:#ffab38"></span>Alta</span>
-          <span><span class=dot style="background:#39a7ff"></span>Media / Baja</span></div></div>
+        <div class=legend style="padding:0 18px 15px"><span><span class=dot style="background:var(--acc)"></span>Nuestra sede (Lima)</span><span><span class=dot style="background:#ff5d6e"></span>Crítica</span><span><span class=dot style="background:#ffb340"></span>Alta</span><span><span class=dot style="background:#5b9bff"></span>Media / Baja</span></div></div>
     </section>
-    <!-- WEB -->
     <section class=sec id=s_web>
       <div class=bento>
         <div class="card col8"><h3>Topología de ataque</h3><div id=topo></div></div>
@@ -197,30 +197,26 @@ iframe{width:100%;height:calc(100vh - 118px);border:0;border-radius:14px;backgro
         <div class="card col12"><h3>Activos monitoreados</h3><div id=actBox style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px"></div></div>
       </div>
     </section>
-    <!-- VPN -->
     <section class=sec id=s_vpn><iframe id=vpnFrame src="about:blank"></iframe></section>
-    <!-- PIPELINE -->
+    <section class=sec id=s_mitre><div class=card><h3>MITRE ATT&CK · técnicas observadas</h3><div class=mitreG id=mitreBox></div></div></section>
+    <section class=sec id=s_consola><div class=card><h3>Consola en vivo · peticiones entrantes (tail -f)</h3><div class=console id=consoleBox></div></div></section>
     <section class=sec id=s_pipe>
       <div class=card><h3>Cómo funciona Cyber4 · del log a la respuesta</h3>
         <div class=pipe>
-          <div class=stage><div class=e>📥</div><h4>1 · Ingesta</h4><p>Lee los logs (web o IPsec) y ordena cada línea en campos.</p></div><div class=arrow>➜</div>
-          <div class=stage><div class=e>🔎</div><h4>2 · Detección</h4><p>Reglas OWASP + firmas marcan cada evento como normal o ataque.</p></div><div class=arrow>➜</div>
-          <div class=stage><div class=e>🧠</div><h4>3 · IA</h4><p>Isolation Forest confirma las IPs con comportamiento anómalo.</p></div><div class=arrow>➜</div>
-          <div class=stage><div class=e>🧩</div><h4>4 · Correlación</h4><p>Agrupa por IP en incidentes con severidad y técnica MITRE.</p></div><div class=arrow>➜</div>
-          <div class=stage><div class=e>🛡</div><h4>5 · Respuesta</h4><p>Alerta, bloquea la IP y genera reglas de firewall.</p></div>
+          <div class=stage><div class=e><svg viewBox="0 0 24 24"><path d="M12 3v12M8 11l4 4 4-4M5 21h14" /></svg></div><h4>1 · Ingesta</h4><p>Lee los logs (web o IPsec) y ordena cada línea en campos.</p></div><div class=arrow>➜</div>
+          <div class=stage><div class=e><svg viewBox="0 0 24 24"><circle cx=11 cy=11 r=7 /><path d="M21 21l-4-4" /></svg></div><h4>2 · Detección</h4><p>Reglas OWASP + firmas marcan cada evento como normal o ataque.</p></div><div class=arrow>➜</div>
+          <div class=stage><div class=e><svg viewBox="0 0 24 24"><circle cx=12 cy=12 r=3 /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" /></svg></div><h4>3 · IA</h4><p>Isolation Forest confirma las IPs con comportamiento anómalo.</p></div><div class=arrow>➜</div>
+          <div class=stage><div class=e><svg viewBox="0 0 24 24"><rect x=3 y=3 width=7 height=7 rx=1.5 /><rect x=14 y=14 width=7 height=7 rx=1.5 /><path d="M10 6.5h6a2 2 0 0 1 2 2V14" /></svg></div><h4>4 · Correlación</h4><p>Agrupa por IP en incidentes con severidad y técnica MITRE.</p></div><div class=arrow>➜</div>
+          <div class=stage><div class=e><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z" /><path d="M9 12l2 2 4-4" /></svg></div><h4>5 · Respuesta</h4><p>Alerta, bloquea la IP y genera reglas de firewall.</p></div>
         </div></div>
     </section>
-    <!-- CONSOLA -->
-    <section class=sec id=s_consola><div class=card><h3>🖥 Consola en vivo · peticiones entrantes (tail -f)</h3><div class=console id=consoleBox></div></div></section>
-    <!-- MITRE -->
-    <section class=sec id=s_mitre><div class=card><h3>🎯 MITRE ATT&CK · técnicas observadas</h3><div class=mitreG id=mitreBox></div></div></section>
   </div>
 </main>
 <script>
 let D=null,C={},mapReady=false,vpnLoaded=false,cur='resumen';
 let prev={proc:0,atk:0,inc:0,crit:0},epsN=[],epsA=[],hist={pet:[],atk:[],inc:[]},lastKeys=new Set();
 const TITLES={resumen:'Resumen',mapa:'Mapa de amenazas',web:'Tráfico web',vpn:'VPN / IPsec',pipe:'Cómo funciona',consola:'Consola en vivo',mitre:'MITRE ATT&CK'};
-const SEV={'Crítica':'#ff4d5e','Alta':'#ffab38','Media':'#39a7ff','Baja':'#8493ab'};
+const SEV={'Crítica':'#ff5d6e','Alta':'#ffb340','Media':'#5b9bff','Baja':'#7c8798'};
 const FLAG={'Rusia':'🇷🇺','Ucrania':'🇺🇦','Alemania':'🇩🇪','Países Bajos':'🇳🇱','India':'🇮🇳','Brasil':'🇧🇷','Rumanía':'🇷🇴','Vietnam':'🇻🇳','Estados Unidos':'🇺🇸','China':'🇨🇳','Reino Unido':'🇬🇧','Francia':'🇫🇷','Nigeria':'🇳🇬','Corea del Sur':'🇰🇷','Irán':'🇮🇷','Turquía':'🇹🇷','México':'🇲🇽','Indonesia':'🇮🇩','Canadá':'🇨🇦','Sudáfrica':'🇿🇦','Perú':'🇵🇪'};
 const ce=id=>document.getElementById(id);
 const esc=s=>(s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -228,53 +224,41 @@ const CV=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim(
 const TT=()=>({backgroundColor:CV('--elev'),borderColor:CV('--line'),textStyle:{color:CV('--ink')}});
 
 function go(s){cur=s;
-  document.querySelectorAll('.ico').forEach(i=>i.classList.toggle('on',i.dataset.s===s));
+  document.querySelectorAll('.item').forEach(i=>i.classList.toggle('on',i.dataset.s===s));
   document.querySelectorAll('.sec').forEach(x=>x.classList.remove('on'));
   ce('s_'+s).classList.add('on'); ce('secTitle').textContent=TITLES[s];
   if(s==='vpn'&&!vpnLoaded){ce('vpnFrame').src='/ipsec?embed=1';vpnLoaded=true;}
   if(s==='mapa')setTimeout(initMapa,30);
   render(); setTimeout(()=>Object.values(C).forEach(c=>{try{c.resize()}catch(e){}}),60);}
 
-/* ---- contadores animados ---- */
 function animNum(el,to){const from=+(el.dataset.v||0);if(from===to){el.textContent=to;return;}
-  el.dataset.v=to;const t0=performance.now(),dur=600;
-  (function step(t){const k=Math.min(1,(t-t0)/dur);el.textContent=Math.round(from+(to-from)*(1-Math.pow(1-k,3)));
-   if(k<1)requestAnimationFrame(step);})(t0);}
-function delta(el,now,was){const d=now-was;el.innerHTML=d===0?'<span style=color:var(--mut)>—</span>':
-  (d>0?`<span style=color:var(--red)>▲ ${d}</span>`:`<span style=color:var(--grn)>▼ ${-d}</span>`);}
-function spark(el,arr,color){if(!el)return;const w=84,h=26,n=arr.length;if(n<2){el.innerHTML='';return;}
-  const mx=Math.max(...arr,1),pts=arr.map((v,i)=>[i/(n-1)*w,h-2-(v/mx)*(h-4)]);
-  const d=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
-  el.setAttribute('viewBox',`0 0 ${w} ${h}`);
-  el.innerHTML=`<path d="${d} L${w} ${h} L0 ${h} Z" fill="${color}22"/><path d="${d}" fill=none stroke="${color}" stroke-width=1.6/>`;}
+  el.dataset.v=to;const t0=performance.now();
+  (function st(t){const k=Math.min(1,(t-t0)/600);el.textContent=Math.round(from+(to-from)*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(st);})(t0);}
+function delta(el,now,was){const d=now-was;el.innerHTML=d===0?'<span style=color:var(--mut)>—</span>':(d>0?`<span style=color:var(--red)>▲ ${d}</span>`:`<span style=color:var(--grn)>▼ ${-d}</span>`);}
+function spark(el,arr,color){if(!el)return;const w=88,h=26,n=arr.length;if(n<2){el.innerHTML='';return;}
+  const mx=Math.max(...arr,1),p=arr.map((v,i)=>[i/(n-1)*w,h-2-(v/mx)*(h-4)]);
+  const d=p.map((q,i)=>(i?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1)).join(' ');
+  el.setAttribute('viewBox',`0 0 ${w} ${h}`);el.innerHTML=`<path d="${d} L${w} ${h} L0 ${h} Z" fill="${color}1f" /><path d="${d}" fill=none stroke="${color}" stroke-width=1.6 />`;}
 
 async function tick(){try{const r=await fetch('/api/panel');D=await r.json();stream();render();}catch(e){}}
-function stream(){const s=D.web.stats;
-  const dP=Math.max(0,s.procesados-prev.proc),dA=Math.max(0,s.ataques-prev.atk);
-  if(prev.proc){epsN.push(dP-dA<0?0:dP-dA);epsA.push(dA);if(epsN.length>40){epsN.shift();epsA.shift();}}
-  hist.pet.push(s.procesados);hist.atk.push(s.ataques);hist.inc.push(s.incidentes);
-  ['pet','atk','inc'].forEach(k=>{if(hist[k].length>24)hist[k].shift();});
-  ce('cEps').textContent=Math.round((dP)/1.5);
-}
+function stream(){const s=D.web.stats;const dP=Math.max(0,s.procesados-prev.proc),dA=Math.max(0,s.ataques-prev.atk);
+  if(prev.proc){epsN.push(Math.max(0,dP-dA));epsA.push(dA);if(epsN.length>40){epsN.shift();epsA.shift();}}
+  hist.pet.push(s.procesados);hist.atk.push(s.ataques);hist.inc.push(s.incidentes);['pet','atk','inc'].forEach(k=>{if(hist[k].length>24)hist[k].shift();});
+  ce('cEps').textContent=Math.round(dP/1.5);}
 function render(){if(!D)return;const w=D.web,s=w.stats;
-  // nivel de amenaza
   const lvl=s.criticos?['CRÍTICO','var(--red)']:s.incidentes?['ELEVADO','var(--amb)']:['NORMAL','var(--grn)'];
-  ce('cLevel').textContent=lvl[0];ce('cLevel').style.color=lvl[1];
+  ce('cLevel').textContent=lvl[0];ce('cLevel').style.color=lvl[1];ce('navWeb').textContent=s.incidentes;
   if(cur==='resumen'){
     animNum(ce('kPet'),s.procesados);animNum(ce('kAtk'),s.ataques);animNum(ce('kInc'),s.incidentes);animNum(ce('kCrit'),s.criticos);
-    delta(ce('dPet'),s.procesados,prev.proc||s.procesados);delta(ce('dAtk'),s.ataques,prev.atk||s.ataques);
-    delta(ce('dInc'),s.incidentes,prev.inc||s.incidentes);delta(ce('dCrit'),s.criticos,prev.crit||s.criticos);
+    delta(ce('dPet'),s.procesados,prev.proc||s.procesados);delta(ce('dAtk'),s.ataques,prev.atk||s.ataques);delta(ce('dInc'),s.incidentes,prev.inc||s.incidentes);delta(ce('dCrit'),s.criticos,prev.crit||s.criticos);
     ce('kTasa').textContent=(s.procesados?Math.round(100*s.ataques/s.procesados):0)+'% tasa';
-    spark(ce('spPet'),hist.pet,CV('--blue'));spark(ce('spAtk'),hist.atk,CV('--amb'));spark(ce('spInc'),hist.inc,CV('--red'));
-    gauge('cGauge',s.health);epsChart();dona('cTipos',w.por_tipo);paisChart();srvBox(w.activos);incTable(w.incidentes);
-  }
+    spark(ce('spPet'),hist.pet,CV('--blue'));spark(ce('spAtk'),hist.atk,CV('--amb'));spark(ce('spInc'),hist.inc,CV('--acc'));
+    gauge('cGauge',s.health);epsChart();dona('cTipos',w.por_tipo);paisChart();srvBox(w.activos);incTable(w.incidentes);}
   if(cur==='mapa')updateMapa();
   if(cur==='web'){topo(w);incList(w.incidentes,'incWeb');actBox(w.activos);}
   if(cur==='consola')consola(w.feed);
   if(cur==='mitre')mitre(w.mitre);
-  prev={proc:s.procesados,atk:s.ataques,inc:s.incidentes,crit:s.criticos};
-}
-/* ---- charts ---- */
+  prev={proc:s.procesados,atk:s.ataques,inc:s.incidentes,crit:s.criticos};}
 function mk(id){if(C[id])return C[id];const el=ce(id);if(!el)return null;C[id]=echarts.init(el);return C[id];}
 function gauge(id,v){const c=mk(id);if(!c)return;c.setOption({series:[{type:'gauge',min:0,max:100,radius:'94%',center:['50%','60%'],
   progress:{show:true,width:9,roundCap:true,itemStyle:{color:v>=70?CV('--grn'):v>=40?CV('--amb'):CV('--red')}},
@@ -285,93 +269,57 @@ function gauge(id,v){const c=mk(id);if(!c)return;c.setOption({series:[{type:'gau
 function epsChart(){const c=mk('cEpsChart');if(!c)return;const x=epsN.map((_,i)=>i);
   c.setOption({grid:{left:30,right:12,top:12,bottom:16},tooltip:Object.assign({trigger:'axis'},TT()),
    legend:{data:['Normal','Ataque'],right:0,top:0,textStyle:{color:CV('--mut'),fontSize:10},icon:'roundRect',itemWidth:9,itemHeight:9},
-   xAxis:{type:'category',data:x,show:false,boundaryGap:false},
-   yAxis:{type:'value',splitLine:{lineStyle:{color:CV('--line')}},axisLabel:{color:CV('--mut'),fontSize:9}},
-   animationDuration:300,
-   series:[{name:'Normal',type:'line',stack:'e',smooth:.4,symbol:'none',areaStyle:{color:'rgba(57,167,255,.18)'},lineStyle:{width:1.5,color:CV('--blue')},data:epsN},
-    {name:'Ataque',type:'line',stack:'e',smooth:.4,symbol:'none',areaStyle:{color:'rgba(255,77,94,.28)'},lineStyle:{width:1.5,color:CV('--red')},data:epsA}]});}
-function dona(id,obj){const c=mk(id);if(!c)return;const col={'Escaneo de rutas':'#39a7ff','Fuerza bruta':'#ffab38','Rutas sensibles':'#a78bfa','Explotación web':'#ff4d5e','Inyección de comandos':'#37e0d6','SSRF':'#f0a6ff'};
-  const data=Object.entries(obj).map(([k,v])=>({name:k,value:v,itemStyle:{color:col[k]||'#39a7ff'}}));
+   xAxis:{type:'category',data:x,show:false,boundaryGap:false},yAxis:{type:'value',splitLine:{lineStyle:{color:CV('--line')}},axisLabel:{color:CV('--mut'),fontSize:9}},animationDuration:300,
+   series:[{name:'Normal',type:'line',stack:'e',smooth:.4,symbol:'none',areaStyle:{color:'rgba(91,155,255,.16)'},lineStyle:{width:1.5,color:CV('--blue')},data:epsN},
+    {name:'Ataque',type:'line',stack:'e',smooth:.4,symbol:'none',areaStyle:{color:'rgba(255,93,110,.26)'},lineStyle:{width:1.5,color:CV('--red')},data:epsA}]});}
+function dona(id,obj){const c=mk(id);if(!c)return;const col={'Escaneo de rutas':'#5b9bff','Fuerza bruta':'#ffb340','Rutas sensibles':'#a78bfa','Explotación web':'#ff5d6e','Inyección de comandos':'#4fd9ff','SSRF':'#f0a6ff'};
+  const data=Object.entries(obj).map(([k,v])=>({name:k,value:v,itemStyle:{color:col[k]||'#5b9bff'}}));
   c.setOption({tooltip:Object.assign({trigger:'item'},TT()),legend:{type:'scroll',bottom:0,textStyle:{color:CV('--mut'),fontSize:10}},
-   series:[{type:'pie',radius:['48%','74%'],center:['50%','44%'],label:{show:false},itemStyle:{borderColor:CV('--card'),borderWidth:3},
-    data:data.length?data:[{name:'sin ataques',value:1,itemStyle:{color:CV('--line')}}]}]});}
-function paisChart(){const c=mk('cPais');if(!c||!D.geo)return;const agg={};
-  D.geo.forEach(g=>{agg[g.pais]=(agg[g.pais]||0)+(g.eventos||1);});
+   series:[{type:'pie',radius:['48%','74%'],center:['50%','44%'],label:{show:false},itemStyle:{borderColor:CV('--panel'),borderWidth:3},data:data.length?data:[{name:'sin ataques',value:1,itemStyle:{color:CV('--line')}}]}]});}
+function paisChart(){const c=mk('cPais');if(!c||!D.geo)return;const agg={};D.geo.forEach(g=>{agg[g.pais]=(agg[g.pais]||0)+(g.eventos||1);});
   const e=Object.entries(agg).sort((a,b)=>b[1]-a[1]).slice(0,7).reverse();
-  c.setOption({grid:{left:100,right:18,top:8,bottom:8},tooltip:Object.assign({trigger:'axis',axisPointer:{type:'shadow'}},TT()),
+  c.setOption({grid:{left:104,right:18,top:8,bottom:8},tooltip:Object.assign({trigger:'axis',axisPointer:{type:'shadow'}},TT()),
    xAxis:{type:'value',splitLine:{lineStyle:{color:CV('--line')}},axisLabel:{color:CV('--mut'),fontSize:9}},
    yAxis:{type:'category',data:e.map(x=>(FLAG[x[0]]||'🏴')+' '+x[0]),axisLabel:{color:CV('--ink2'),fontSize:11},axisLine:{show:false},axisTick:{show:false}},
    series:[{type:'bar',data:e.map(x=>x[1]),barWidth:'56%',itemStyle:{color:CV('--acc'),borderRadius:[0,5,5,0]}}]});}
-function srvBox(act){ce('srvBox').innerHTML=(act||[]).map(a=>{const col=a.estado==='Crítico'?'#ff4d5e':a.estado==='Atención'?'#ffab38':'#2ddf9b';
-  return `<div class=srv><div class=r><b style=font-size:13px>🖥 ${esc(a.nombre)}</b><span class=pill style="background:${col}22;color:${col}">${a.estado}</span></div>
-   <div style="color:var(--mut);font-size:11px;margin:5px 0">${a.peticiones} pet · ${a.ataques} ataque · ${a.incidentes} inc</div>
-   <div class=mini><i style="width:${a.salud}%;background:${col}"></i></div></div>`;}).join('')||'<span style=color:var(--mut)>—</span>';}
-function incTable(inc){const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);
-  ce('incTbody').innerHTML=(inc||[]).slice(0,10).map(i=>{const col=SEV[i.sev]||'#888',p=ipP[i.ip]||'—';
-   return `<tr><td><span class=pill style="background:${col}22;color:${col}">${esc(i.sev)}</span></td>
-    <td class=mono style=color:var(--ink)>${esc(i.ip)}</td><td>${FLAG[p]?`<span class=flag>${FLAG[p]}</span>`:''}${esc(p)}</td>
-    <td>${esc((i.tipos||[]).join(', '))} <span class=tag>${esc(i.mitre)}</span></td>
-    <td class=mono>${i.ev}</td>
-    <td><div style=display:flex;align-items:center;gap:7px><div class=mini style=width:60px><i style="width:${i.conf==='Alta'?90:i.conf==='Media'?55:25}%;background:${col}"></i></div><span style=color:var(--mut);font-size:11px>${esc(i.conf)}</span></div></td>
-    <td style=color:var(--mut)>${esc(i.ini)}</td></tr>`;}).join('')||'<tr><td colspan=7 style=color:var(--mut)>Sin incidentes</td></tr>';}
+function srvBox(act){ce('srvBox').innerHTML=(act||[]).map(a=>{const col=a.estado==='Crítico'?'#ff5d6e':a.estado==='Atención'?'#ffb340':'#34d399';
+  return `<div class=srv><div class=r><b style=font-size:13px>${esc(a.nombre)}</b><span class=pill style="background:${col}22;color:${col}">${a.estado}</span></div><div style="color:var(--mut);font-size:11px;margin:5px 0">${a.peticiones} pet · ${a.ataques} ataque · ${a.incidentes} inc</div><div class=mini><i style="width:${a.salud}%;background:${col}"></i></div></div>`;}).join('')||'<span style=color:var(--mut)>—</span>';}
+function fq(){return (ce('q')&&ce('q').value||'').toLowerCase().trim();}
+function incTable(inc){const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);const f=fq();
+  let rows=(inc||[]).filter(i=>!f||i.ip.includes(f)||(i.mitre||'').toLowerCase().includes(f)||(ipP[i.ip]||'').toLowerCase().includes(f));
+  ce('incTbody').innerHTML=rows.slice(0,12).map(i=>{const col=SEV[i.sev]||'#888',p=ipP[i.ip]||'—';
+   return `<tr><td><span class=pill style="background:${col}22;color:${col}">${esc(i.sev)}</span></td><td class=mono style=color:var(--ink)>${esc(i.ip)}</td><td>${FLAG[p]?`<span class=flag>${FLAG[p]}</span>`:''}${esc(p)}</td><td>${esc((i.tipos||[]).join(', '))} <span class=tag>${esc(i.mitre)}</span></td><td class=mono>${i.ev}</td><td><div style=display:flex;align-items:center;gap:7px><div class=mini style=width:54px><i style="width:${i.conf==='Alta'?90:i.conf==='Media'?55:25}%;background:${col}"></i></div><span style=color:var(--mut);font-size:11px>${esc(i.conf)}</span></div></td><td style=color:var(--mut)>${esc(i.ini)}</td></tr>`;}).join('')||'<tr><td colspan=7 style=color:var(--mut);padding:14px>Sin coincidencias</td></tr>';}
 function incList(inc,box){const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);
   ce(box).innerHTML=(inc||[]).map(i=>{const col=SEV[i.sev]||'#888',p=ipP[i.ip]||'';
-  return `<div class=srv style=margin-bottom:8px;border-left:3px solid ${col}><div class=r><b class=mono>${FLAG[p]||''} ${esc(i.ip)}</b><span class=pill style="background:${col}22;color:${col}">${esc(i.sev)}</span></div>
-   <div style="color:var(--mut);font-size:11px;margin-top:4px">${i.ev} ev · ${esc((i.tipos||[]).join(', '))} · ${esc(i.mitre)}</div></div>`;}).join('')||'<span style=color:var(--mut)>Sin incidentes</span>';}
-function actBox(act){ce('actBox').innerHTML=(act||[]).map(a=>{const col=a.estado==='Crítico'?'#ff4d5e':a.estado==='Atención'?'#ffab38':'#2ddf9b';
-  return `<div class=srv><div class=r><b>🖥 ${esc(a.nombre)}</b><span class=pill style="background:${col}22;color:${col}">${a.estado}</span></div>
-   <div style="font-size:26px;font-weight:800;margin-top:5px">${a.salud}<span style=font-size:12px;color:var(--mut)> / 100</span></div>
-   <div style="color:var(--mut);font-size:11px">${a.peticiones} pet · ${a.ataques} ataque · ${a.criticos} críticos</div></div>`;}).join('');}
+  return `<div class=srv style=margin-bottom:8px;border-left:3px solid ${col}><div class=r><b class=mono>${FLAG[p]||''} ${esc(i.ip)}</b><span class=pill style="background:${col}22;color:${col}">${esc(i.sev)}</span></div><div style="color:var(--mut);font-size:11px;margin-top:4px">${i.ev} ev · ${esc((i.tipos||[]).join(', '))} · ${esc(i.mitre)}</div></div>`;}).join('')||'<span style=color:var(--mut)>Sin incidentes</span>';}
+function actBox(act){ce('actBox').innerHTML=(act||[]).map(a=>{const col=a.estado==='Crítico'?'#ff5d6e':a.estado==='Atención'?'#ffb340':'#34d399';
+  return `<div class=srv><div class=r><b>${esc(a.nombre)}</b><span class=pill style="background:${col}22;color:${col}">${a.estado}</span></div><div style="font-size:26px;font-weight:800;margin-top:5px">${a.salud}<span style=font-size:12px;color:var(--mut)> / 100</span></div><div style="color:var(--mut);font-size:11px">${a.peticiones} pet · ${a.ataques} ataque · ${a.criticos} críticos</div></div>`;}).join('');}
 function consola(feed){const b=ce('consoleBox');if(!b)return;const keys=new Set();
   b.innerHTML=(feed||[]).map(f=>{const k=f.hora+f.ip+f.ruta;keys.add(k);const nw=!lastKeys.has(k);
-   return `<div class="cl ${f.cat==='ataque'?'atk':'ok'} ${nw?'in':''}"><span class=t>${esc(f.hora)}</span> <span class=ip>${esc(f.ip)}</span> ${esc(f.metodo)} ${esc(f.ruta)} <span class=b>${f.codigo}</span></div>`;}).join('');
-  lastKeys=keys;}
-function mitre(mx){ce('mitreBox').innerHTML=(mx||[]).map(m=>`<div class="mcell ${m.observado?'on':''}">
-  <div class=tac>${esc(m.tactica)}</div><div class=tec>${esc(m.tecnica)}</div><div>${esc(m.nombre)}</div><div class=d>${esc(m.desc)}</div>
-  <div style=margin-top:8px><span class=pill style="background:${m.observado?'rgba(255,77,94,.15)':'rgba(130,147,171,.12)'};color:${m.observado?'#ff4d5e':'#8493ab'}">${m.observado?'● Detectada':'○ Sin señales'}</span></div></div>`).join('');}
-
-/* ---- topología web ---- */
+   return `<div class="cl ${f.cat==='ataque'?'atk':'ok'} ${nw?'in':''}"><span class=t>${esc(f.hora)}</span> <span class=ip>${esc(f.ip)}</span> ${esc(f.metodo)} ${esc(f.ruta)} <span class=b>${f.codigo}</span></div>`;}).join('');lastKeys=keys;}
+function mitre(mx){ce('mitreBox').innerHTML=(mx||[]).map(m=>`<div class="mcell ${m.observado?'on':''}"><div class=tac>${esc(m.tactica)}</div><div class=tec>${esc(m.tecnica)}</div><div>${esc(m.nombre)}</div><div class=d>${esc(m.desc)}</div><div style=margin-top:8px><span class=pill style="background:${m.observado?'rgba(255,93,110,.15)':'rgba(124,135,152,.12)'};color:${m.observado?'#ff5d6e':'#7c8798'}">${m.observado?'● Detectada':'○ Sin señales'}</span></div></div>`).join('');}
 function topo(w){const act=w.activos&&w.activos.length?w.activos:[{nombre:'web-01',estado:'OK'},{nombre:'web-02',estado:'OK'},{nombre:'api-01',estado:'OK'},{nombre:'tienda-01',estado:'OK'}];
   const bloq=w.bloqueadas||[],atks=(w.incidentes||[]).slice(0,4),sy=i=>70+i*70;
-  const servers=act.slice(0,4).map((a,i)=>{const col=a.estado==='Crítico'?'#ff4d5e':a.estado==='Atención'?'#ffab38':'#2ddf9b';
-   return `<line x1="560" y1="150" x2="760" y2="${sy(i)}" stroke="${col}" stroke-width="1.3" opacity=".45"/>
-    <g><rect x="760" y="${sy(i)-22}" width="150" height="44" rx="9" fill="var(--card2)" stroke="${col}" stroke-width="1.5"/>
-    <text x="784" y="${sy(i)+5}" font-size="15">🖥</text><text x="806" y="${sy(i)+5}" fill="var(--ink2)" font-size="12">${esc(a.nombre)}</text></g>`;}).join('');
-  const atkN=atks.map((it,k)=>{const col=SEV[it.sev]||'#ff4d5e',x=120+k*95,y=430,bl=bloq.includes(it.ip);
-   return `<line x1="${x}" y1="${y-14}" x2="330" y2="168" stroke="${bl?'#55627a':col}" stroke-width="1.5" stroke-dasharray="5 6" class="${bl?'':'flow'}" opacity=".8"/>
-    <polygon points="${x},${y-12} ${x+10},${y+7} ${x-10},${y+7}" fill="${col}22" stroke="${col}" stroke-width="1.4"/>
-    <text x="${x}" y="${y+22}" fill="${col}" font-size="9.5" text-anchor="middle">${esc(it.ip)}</text>${bl?`<text x="${x}" y="${y-20}" font-size="12" text-anchor="middle">🔒</text>`:''}`;}).join('');
-  ce('topo').innerHTML=`<svg viewBox="0 0 950 480" style=width:100%;height:auto>
-   <text x="120" y="150" font-size="26" text-anchor="middle">🌐</text><text x="120" y="182" fill="var(--mut)" font-size="12" text-anchor="middle">Internet</text>
-   <line x1="150" y1="150" x2="300" y2="150" stroke="var(--line2)" stroke-width="2"/>
-   <rect x="300" y="122" width="62" height="56" rx="10" fill="var(--card2)" stroke="var(--acc)" stroke-width="1.8"/><text x="331" y="157" font-size="20" text-anchor="middle">🛡</text>
-   <text x="331" y="198" fill="var(--mut)" font-size="12" text-anchor="middle">Firewall</text>
-   <line x1="362" y1="150" x2="560" y2="150" stroke="var(--line2)" stroke-width="2"/><circle cx="560" cy="150" r="5" fill="var(--acc)"/>
-   ${servers}${atkN}</svg>
-   <div class=legend><span><span class=dot style=background:#2ddf9b></span>Servidor sano</span><span><span class=dot style=background:#ff4d5e></span>Bajo ataque</span><span>🔒 IP bloqueada</span></div>`;}
-
-/* ---- mapa ---- */
-function initMapa(){if(mapReady){updateMapa();return;}
-  fetch('/world.json').then(r=>r.json()).then(wj=>{echarts.registerMap('world',wj);C.cMapa=echarts.init(ce('cMapa'));
-   C.cMapa.setOption({backgroundColor:'transparent',
-    geo:{map:'world',roam:true,zoom:1.2,center:[-30,20],silent:true,itemStyle:{areaColor:CV('--card2'),borderColor:CV('--line2'),borderWidth:.6},emphasis:{disabled:true}},
+  const servers=act.slice(0,4).map((a,i)=>{const col=a.estado==='Crítico'?'#ff5d6e':a.estado==='Atención'?'#ffb340':'#34d399';
+   return `<line x1=560 y1=150 x2=760 y2=${sy(i)} stroke="${col}" stroke-width=1.3 opacity=.45 /><g><rect x=760 y=${sy(i)-22} width=150 height=44 rx=9 fill="var(--panel2)" stroke="${col}" stroke-width=1.5 /><text x=784 y=${sy(i)+5} font-size=15>🖥</text><text x=806 y=${sy(i)+5} fill="var(--ink2)" font-size=12>${esc(a.nombre)}</text></g>`;}).join('');
+  const atkN=atks.map((it,k)=>{const col=SEV[it.sev]||'#ff5d6e',x=120+k*95,y=430,bl=bloq.includes(it.ip);
+   return `<line x1=${x} y1=${y-14} x2=330 y2=168 stroke="${bl?'#55627a':col}" stroke-width=1.5 stroke-dasharray="5 6" class="${bl?'':'flow'}" opacity=.8 /><polygon points="${x},${y-12} ${x+10},${y+7} ${x-10},${y+7}" fill="${col}22" stroke="${col}" stroke-width=1.4 /><text x=${x} y=${y+22} fill="${col}" font-size=9.5 text-anchor=middle>${esc(it.ip)}</text>${bl?`<text x=${x} y=${y-20} font-size=12 text-anchor=middle>🔒</text>`:''}`;}).join('');
+  ce('topo').innerHTML=`<svg viewBox="0 0 950 480" style=width:100%;height:auto><text x=120 y=150 font-size=26 text-anchor=middle>🌐</text><text x=120 y=182 fill="var(--mut)" font-size=12 text-anchor=middle>Internet</text><line x1=150 y1=150 x2=300 y2=150 stroke="var(--line2)" stroke-width=2 /><rect x=300 y=122 width=62 height=56 rx=10 fill="var(--panel2)" stroke="var(--acc)" stroke-width=1.8 /><text x=331 y=157 font-size=20 text-anchor=middle>🛡</text><text x=331 y=198 fill="var(--mut)" font-size=12 text-anchor=middle>Firewall</text><line x1=362 y1=150 x2=560 y2=150 stroke="var(--line2)" stroke-width=2 /><circle cx=560 cy=150 r=5 fill="var(--acc)" />${servers}${atkN}</svg><div class=legend><span><span class=dot style=background:#34d399></span>Servidor sano</span><span><span class=dot style=background:#ff5d6e></span>Bajo ataque</span><span>🔒 IP bloqueada</span></div>`;}
+function initMapa(){if(mapReady){updateMapa();return;}fetch('/world.json').then(r=>r.json()).then(wj=>{echarts.registerMap('world',wj);C.cMapa=echarts.init(ce('cMapa'));
+   C.cMapa.setOption({backgroundColor:'transparent',geo:{map:'world',roam:true,zoom:1.2,center:[-30,20],silent:true,itemStyle:{areaColor:CV('--panel2'),borderColor:CV('--line2'),borderWidth:.6},emphasis:{disabled:true}},
     series:[{name:'arc',type:'lines',coordinateSystem:'geo',zlevel:2,effect:{show:true,period:4,trailLength:.25,symbol:'arrow',symbolSize:5,color:CV('--ink')},lineStyle:{width:1,opacity:.55,curveness:.3},data:[]},
      {name:'atk',type:'effectScatter',coordinateSystem:'geo',zlevel:3,rippleEffect:{brushType:'stroke',scale:3.2},symbolSize:8,data:[]},
-     {name:'sede',type:'effectScatter',coordinateSystem:'geo',zlevel:4,rippleEffect:{scale:5},symbolSize:13,itemStyle:{color:CV('--acc')},label:{show:true,formatter:'Lima',position:'right',color:CV('--acc2'),fontSize:11},data:[]}]});
-   mapReady=true;updateMapa();});}
+     {name:'sede',type:'effectScatter',coordinateSystem:'geo',zlevel:4,rippleEffect:{scale:5},symbolSize:13,itemStyle:{color:CV('--acc')},label:{show:true,formatter:'Lima',position:'right',color:CV('--acc'),fontSize:11},data:[]}]});mapReady=true;updateMapa();});}
 function updateMapa(){if(!mapReady||!D||!C.cMapa)return;const sede=D.sede,geo=D.geo||[];
-  C.cMapa.setOption({series:[
-   {name:'arc',data:geo.map(g=>({coords:[[g.lon,g.lat],[sede.lon,sede.lat]],lineStyle:{color:SEV[g.sev]||'#39a7ff'}}))},
-   {name:'atk',data:geo.map(g=>({name:(FLAG[g.pais]||'')+' '+g.pais+' · '+g.ip,value:[g.lon,g.lat,g.eventos],itemStyle:{color:SEV[g.sev]||'#39a7ff'}}))},
+  C.cMapa.setOption({series:[{name:'arc',data:geo.map(g=>({coords:[[g.lon,g.lat],[sede.lon,sede.lat]],lineStyle:{color:SEV[g.sev]||'#5b9bff'}}))},
+   {name:'atk',data:geo.map(g=>({name:(FLAG[g.pais]||'')+' '+g.pais+' · '+g.ip,value:[g.lon,g.lat,g.eventos],itemStyle:{color:SEV[g.sev]||'#5b9bff'}}))},
    {name:'sede',data:[{name:sede.nombre,value:[sede.lon,sede.lat]}]}]});}
-
-/* ---- tema + reloj ---- */
 function applyTheme(t){const light=t==='light';document.documentElement.setAttribute('data-theme',light?'light':'dark');
   const b=ce('themeBtn');if(b)b.textContent=light?'☀':'☾';try{localStorage.setItem('c4theme',light?'light':'dark')}catch(e){}
   Object.values(C).forEach(c=>{try{c.dispose()}catch(e){}});C={};mapReady=false;render();if(cur==='mapa')setTimeout(initMapa,20);}
 function toggleTheme(){applyTheme(document.documentElement.getAttribute('data-theme')==='light'?'dark':'light');}
 (function(){let t='dark';try{t=localStorage.getItem('c4theme')||'dark'}catch(e){}document.documentElement.setAttribute('data-theme',t);const b=ce('themeBtn');if(b)b.textContent=t==='light'?'☀':'☾';})();
-setInterval(()=>{const d=new Date();ce('cClock').textContent=d.toLocaleTimeString('es-PE',{hour12:false});},1000);
+setInterval(()=>{ce('cClock').textContent=new Date().toLocaleTimeString('es-PE',{hour12:false});},1000);
 window.addEventListener('resize',()=>Object.values(C).forEach(c=>{try{c.resize()}catch(e){}}));
 const stl=document.createElement('style');stl.textContent='.flow{animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-22}}';document.head.appendChild(stl);
 tick();setInterval(tick,1500);
