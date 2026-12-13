@@ -193,6 +193,79 @@ def api_simular():
     return jsonify({"ok": True, **res})
 
 
+@app.route("/api/ipsec/syslog/iniciar", methods=["POST"])
+def api_syslog_iniciar():
+    import colectores
+    d = request.get_json(force=True, silent=True) or {}
+    try:
+        res = colectores.SYSLOG.iniciar(int(d.get("puerto", 5514)))
+        return jsonify({"ok": True, **res})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e)[:160]})
+
+
+@app.route("/api/ipsec/syslog/detener", methods=["POST"])
+def api_syslog_detener():
+    import colectores
+    return jsonify({"ok": True, **colectores.SYSLOG.detener()})
+
+
+@app.route("/api/ipsec/syslog/estado")
+def api_syslog_estado():
+    import colectores, ipsec_web
+    st = colectores.SYSLOG.estado()
+    if colectores.SYSLOG.lineas():
+        r = colectores.SYSLOG.analizar()
+        resp = ipsec_web._respuesta("syslog (push en vivo)", r["contexto"],
+                                    r["stats"], r["incidentes"], r["eventos"],
+                                    r["lineas"])
+    else:
+        resp = None
+    return jsonify({"receptor": st, "analisis": resp})
+
+
+@app.route("/api/ipsec/api/estado", methods=["POST"])
+def api_ros_estado():
+    import colectores, ipsec_web
+    d = request.get_json(force=True, silent=True) or {}
+    try:
+        info = colectores.api_estado(d["host"], d["usuario"], d["password"],
+                                     int(d.get("puerto", 443)),
+                                     bool(d.get("tls", True)))
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e)[:180]})
+    import motor_ipsec
+    ev, stats, inc = motor_ipsec.analizar(info["lineas"], servidor=info["identidad"])
+    resp = ipsec_web._respuesta("RouterOS REST API", {"identidad": info["identidad"],
+            "peers_activos": []}, stats, inc, ev, info["lineas"])
+    resp["ok"] = True
+    resp["n_peers_api"] = len(info.get("peers", []))
+    return jsonify(resp)
+
+
+@app.route("/api/ipsec/api/bloquear", methods=["POST"])
+def api_ros_bloquear():
+    import colectores
+    d = request.get_json(force=True, silent=True) or {}
+    try:
+        res = colectores.api_bloquear(d["host"], d["usuario"], d["password"],
+                                      d["ip"], puerto=int(d.get("puerto", 443)),
+                                      tls=bool(d.get("tls", True)))
+        return jsonify({"ok": True, **res})
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e)[:180]})
+
+
+@app.route("/api/ipsec/snmp", methods=["POST"])
+def api_snmp():
+    import colectores
+    d = request.get_json(force=True, silent=True) or {}
+    res = colectores.snmp_salud(d.get("host"), d.get("usuario"),
+                                d.get("auth_pass"), d.get("priv_pass"),
+                                int(d.get("puerto", 161)))
+    return jsonify(res)
+
+
 @app.route("/api/webhook/test")
 def api_webhook_test():
     import webhook

@@ -330,6 +330,8 @@ ul{margin:6px 0 2px 18px}li{margin:3px 0;font-size:13px}
 <div class=wrap>
   <div class=tabs>
     <div class="tab on" id=tabReal onclick="modo('real')" style='display:inline-flex;align-items:center;gap:7px'><svg viewBox='0 0 24 24' width=14 height=14 style='vertical-align:-2px;' fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d='M9 2v6M15 2v6M7 8h10v4a5 5 0 0 1-10 0zM12 17v5' /></svg>Monitoreo real</div>
+    <div class="tab" id=tabSyslog onclick="modo('syslog')" style='display:inline-flex;align-items:center;gap:7px'><svg viewBox='0 0 24 24' width=14 height=14 style='vertical-align:-2px;' fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d='M4 7h16M4 12h16M4 17h10' /><circle cx=19 cy=17 r=2 /></svg>Syslog (push)</div>
+    <div class="tab" id=tabApi onclick="modo('api')" style='display:inline-flex;align-items:center;gap:7px'><svg viewBox='0 0 24 24' width=14 height=14 style='vertical-align:-2px;' fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d='M8 3H5v18h3M16 3h3v18h-3M9 12h6' /></svg>API / Respuesta</div>
     <div class="tab" id=tabDemo onclick="modo('demo')" style='display:inline-flex;align-items:center;gap:7px'><svg viewBox='0 0 24 24' width=14 height=14 style='vertical-align:-2px;' fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d='M8 5v14l11-7z' fill='currentColor' stroke='none' /></svg>Demostración</div>
   </div>
 
@@ -363,6 +365,38 @@ ul{margin:6px 0 2px 18px}li{margin:3px 0;font-size:13px}
     <p id=msgDemo class=msg style="margin-top:12px"></p>
   </div>
 
+  <!-- MODO SYSLOG (push) -->
+  <div class="card hide" id=panelSyslog>
+    <h2>Syslog en vivo (push)</h2>
+    <p class=hint>El router <b>empuja</b> los logs en tiempo real a Cyber4 (no hay polling).
+      Arranca el receptor y en tu Mikrotik configura:</p>
+    <pre style="background:#0b1119;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:12px;overflow:auto;color:#9fb3cf">/system logging action add name=cyber4 target=remote remote=&lt;IP-de-este-equipo&gt; remote-port=5514
+/system logging add topics=ipsec action=cyber4</pre>
+    <div class=row style="margin-top:4px">
+      <div><label>Puerto de escucha</label><input id=sysPort value="5514" style="max-width:120px"></div>
+      <button id=btnSysOn onclick="syslogOn()" style='display:inline-flex;align-items:center;gap:7px'><svg viewBox='0 0 24 24' width=14 height=14 fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d='M8 5v14l11-7z' fill='currentColor' stroke='none' /></svg>Iniciar receptor</button>
+      <button id=btnSysOff onclick="syslogOff()" class=sec>Detener</button>
+      <span id=msgSyslog class=msg></span></div>
+  </div>
+
+  <!-- MODO API / RESPUESTA -->
+  <div class="card hide" id=panelApi>
+    <h2>RouterOS API · estado y respuesta</h2>
+    <p class=hint>Usa la <b>REST API (RouterOS v7)</b> para traer estado estructurado y,
+      sobre todo, <b>bloquear la IP directamente en el router</b> (cierra el ciclo detección→respuesta).
+      En el router: <span class=mono>/ip service enable www-ssl</span>.</p>
+    <div class=grid2>
+      <div><label>Host / IP</label><input id=apiHost placeholder="10.0.30.1"></div>
+      <div><label>Puerto (HTTPS)</label><input id=apiPort value="443" style="max-width:120px"></div>
+      <div><label>Usuario</label><input id=apiUser placeholder="admin" autocomplete=off></div>
+      <div><label>Contraseña</label><input id=apiPass type=password autocomplete=off></div>
+    </div>
+    <div class=row style="margin-top:4px">
+      <button id=btnApi onclick="apiEstado()" style='display:inline-flex;align-items:center;gap:7px'><svg viewBox='0 0 24 24' width=14 height=14 fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d='M8 3H5v18h3M16 3h3v18h-3M9 12h6' /></svg>Traer estado por API</button>
+      <span id=msgApi class=msg></span></div>
+    <p class=hint style="margin-top:10px">Para bloquear por API, abre un incidente en los resultados y usa <b>Bloquear por API</b>.</p>
+  </div>
+
   <div id=resultado></div>
 </div>
 
@@ -384,12 +418,47 @@ fetch('/api/ipsec/ejemplos').then(r=>r.json()).then(list=>{
   q('#ejemplo').innerHTML=list.map(f=>`<option value="${f}">${f.replace('.log','').replace(/_/g,' ')}</option>`).join('');
 });
 
+let sysTimer=null;
 function modo(m){
-  const real=m==='real';
-  q('#tabReal').classList.toggle('on',real); q('#tabDemo').classList.toggle('on',!real);
-  q('#panelReal').classList.toggle('hide',!real); q('#panelDemo').classList.toggle('hide',real);
+  const tabs={real:'tabReal',demo:'tabDemo',syslog:'tabSyslog',api:'tabApi'};
+  const pans={real:'panelReal',demo:'panelDemo',syslog:'panelSyslog',api:'panelApi'};
+  for(const k in tabs)q('#'+tabs[k]).classList.toggle('on',k===m);
+  for(const k in pans)q('#'+pans[k]).classList.toggle('hide',k!==m);
   q('#resultado').innerHTML=''; disposeCharts();
+  if(m!=='syslog'&&sysTimer){clearInterval(sysTimer);sysTimer=null;}
 }
+/* ---- Syslog push ---- */
+async function syslogOn(){const puerto=q('#sysPort').value||5514;
+  setMsg('#msgSyslog','<span class=spin></span>Arrancando receptor…');
+  const r=await fetch('/api/ipsec/syslog/iniciar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({puerto})});
+  const d=await r.json();
+  if(!d.ok){setMsg('#msgSyslog','No se pudo abrir el puerto '+puerto+': '+esc(d.error||''),true);return;}
+  setMsg('#msgSyslog','Receptor escuchando en UDP '+d.puerto+' · esperando logs del router…');
+  if(sysTimer)clearInterval(sysTimer);sysTimer=setInterval(syslogPoll,2500);syslogPoll();}
+async function syslogOff(){if(sysTimer){clearInterval(sysTimer);sysTimer=null;}
+  await fetch('/api/ipsec/syslog/detener',{method:'POST'});setMsg('#msgSyslog','Receptor detenido.');}
+async function syslogPoll(){const r=await fetch('/api/ipsec/syslog/estado');const d=await r.json();
+  const st=d.receptor||{};setMsg('#msgSyslog','UDP '+(st.puerto||'—')+' · recibidas '+(st.recibidas||0)+' · en buffer '+(st.en_buffer||0));
+  if(d.analisis)pintar(d.analisis);}
+/* ---- RouterOS API ---- */
+async function apiEstado(){const host=q('#apiHost').value.trim(),usuario=q('#apiUser').value.trim();
+  if(!host||!usuario){setMsg('#msgApi','Faltan host y usuario.',true);return;}
+  q('#btnApi').disabled=true;setMsg('#msgApi','<span class=spin></span>Consultando la API REST…');
+  try{const r=await fetch('/api/ipsec/api/estado',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({host,usuario,password:q('#apiPass').value,puerto:q('#apiPort').value||443})});
+    const d=await r.json();
+    if(!d.ok){setMsg('#msgApi','Error de API: '+esc(d.error||''),true);}
+    else{setMsg('#msgApi','OK · '+(d.n_peers_api||0)+' peers activos · '+esc(d.contexto.identidad||''));pintar(d);}
+  }catch(e){setMsg('#msgApi','Error de red: '+e,true);}
+  q('#btnApi').disabled=false;}
+function bloquearApi(ip,btn){const host=q('#apiHost').value.trim(),usuario=q('#apiUser').value.trim();
+  if(!host||!usuario){alert('Primero carga el estado en la pestaña API (host/usuario/clave).');return;}
+  if(btn){btn.disabled=true;btn.textContent='Bloqueando…';}
+  fetch('/api/ipsec/api/bloquear',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({host,usuario,password:q('#apiPass').value,puerto:q('#apiPort').value||443,ip})})
+   .then(r=>r.json()).then(d=>{if(btn){btn.disabled=false;
+     if(d.ok){btn.innerHTML="<svg viewBox='0 0 24 24' width=13 height=13 fill=none stroke=currentColor stroke-width=2.4 stroke-linecap=round stroke-linejoin=round><path d='M20 6L9 17l-5-5' /></svg>Bloqueada en el router";btn.style.background='#2ddf9b';btn.style.color='#04121a';}
+     else{btn.textContent='Error: '+(d.error||'');}}});}
 function setMsg(el,t,err){q(el).innerHTML=t; q(el).className=err?'err':'msg';}
 function disposeCharts(){charts.forEach(c=>{try{c.dispose()}catch(e){}}); charts=[];}
 
@@ -401,7 +470,7 @@ async function conectar(){
     const r=await fetch('/api/ipsec/pull',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({host,usuario,password:q('#password').value,puerto:q('#puerto').value||22,recordar:q('#recordar').checked})});
     const d=await r.json();
-    if(d.error){setMsg('#msgReal','<svg viewBox=\\'0 0 24 24\\' width=13 height=13 style=vertical-align:-2px fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d=\\'M12 3l9 16H3zM12 9v4M12 16.5h.01\\' /></svg> '+esc(d.error),true);} else {setMsg('#msgReal','Fuente: '+esc(d.fuente));}
+    if(d.error){setMsg('#msgReal','<svg viewBox="0 0 24 24" width=13 height=13 style="vertical-align:-2px" fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d="M12 3l9 16H3zM12 9v4M12 16.5h.01" /></svg> '+esc(d.error),true);} else {setMsg('#msgReal','Fuente: '+esc(d.fuente));}
     pintar(d);
   }catch(e){setMsg('#msgReal','Error de red: '+e,true);}
   q('#btnGo').disabled=false;
@@ -448,13 +517,14 @@ function pintar(d){
       <div class=meta>${i.eventos} eventos · ${esc(i.tipos.join(', '))} · MITRE ${esc(i.mitre)} · confianza ${esc(i.confianza)} · puertos ${esc((i.puertos||[]).join(', ')||'—')}</div>
       <div class=det id=det${idx}>
         <div class=row style="gap:10px;margin-bottom:10px"><button class=sec onclick="bloquearIp('${i.ip}',this)" style="background:#ff5d6e;color:#fff;display:inline-flex;align-items:center;gap:6px"><svg viewBox='0 0 24 24' width=13 height=13 fill=none stroke=currentColor stroke-width=2><circle cx=12 cy=12 r=9 /><path d='M5.6 5.6l12.8 12.8' /></svg>Bloquear ${esc(i.ip)}</button>
-          <button class=sec onclick="location.href='/api/ipsec/reglas?ip=${encodeURIComponent(i.ip)}'" style='display:inline-flex;align-items:center;gap:6px'><svg viewBox='0 0 24 24' width=13 height=13 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d='M12 3v12M8 11l4 4 4-4M4 19h16' /></svg>Reglas RouterOS</button></div>
+          <button class=sec onclick="location.href='/api/ipsec/reglas?ip=${encodeURIComponent(i.ip)}'" style='display:inline-flex;align-items:center;gap:6px'><svg viewBox='0 0 24 24' width=13 height=13 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d='M12 3v12M8 11l4 4 4-4M4 19h16' /></svg>Reglas RouterOS</button>
+          <button class=sec onclick="bloquearApi('${i.ip}',this)" style="background:#4fd9ff;color:#04121a;display:inline-flex;align-items:center;gap:6px"><svg viewBox='0 0 24 24' width=13 height=13 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d='M8 3H5v18h3M16 3h3v18h-3M9 12h6' /></svg>Bloquear por API</button></div>
         <b style="color:${col}">Recomendaciones de mitigación</b><ul>${recs}</ul>
         <b style="color:${col}">Evidencia (muestras del log)</b>
         <table><tr><th>Hora</th><th>Tipo</th><th>Mensaje</th></tr>${evid}</table>
       </div></div>`;
   }).join('');
-  if(!d.incidentes.length) incs='<div class=card><b style="color:#35d08a;display:inline-flex;align-items:center;gap:6px"><svg viewBox='0 0 24 24' width=15 height=15 fill=none stroke=currentColor stroke-width=2.4 stroke-linecap=round stroke-linejoin=round><path d='M20 6L9 17l-5-5' /></svg>Sin incidentes.</b> No se detectaron intrusiones IPsec en estos logs.</div>';
+  if(!d.incidentes.length) incs='<div class=card><b style="color:#35d08a;display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" width=15 height=15 fill=none stroke=currentColor stroke-width=2.4 stroke-linecap=round stroke-linejoin=round><path d="M20 6L9 17l-5-5" /></svg>Sin incidentes.</b> No se detectaron intrusiones IPsec en estos logs.</div>';
   const reglas = ips.length? `<button class=sec onclick="location.href='/api/ipsec/reglas?${ips.map(ip=>'ip='+encodeURIComponent(ip)).join('&')}'" style='display:inline-flex;align-items:center;gap:7px'><svg viewBox='0 0 24 24' width=14 height=14 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d='M12 3v12M8 11l4 4 4-4M4 19h16' /></svg>Descargar reglas de bloqueo (RouterOS)</button>`:'';
   const tunnelCard = buildTunnel(d);
   const atkips=d.incidentes.map(i=>i.ip);
