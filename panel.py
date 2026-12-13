@@ -213,6 +213,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
   <a class="item on" data-s=resumen onclick="go('resumen')"><span class=ic><svg viewBox="0 0 24 24"><rect x=3 y=3 width=7 height=7 rx=1.6 /><rect x=14 y=3 width=7 height=7 rx=1.6 /><rect x=3 y=14 width=7 height=7 rx=1.6 /><rect x=14 y=14 width=7 height=7 rx=1.6 /></svg></span>Resumen</a>
   <a class=item data-s=mapa onclick="go('mapa')"><span class=ic><svg viewBox="0 0 24 24"><circle cx=12 cy=12 r=9 /><path d="M3 12h18" /><path d="M12 3c2.6 2.4 4 5.6 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.6-4-9s1.4-6.6 4-9z" /></svg></span>Mapa de amenazas</a>
   <a class=item data-s=web onclick="go('web')"><span class=ic><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z" /></svg></span>Tráfico web<span class=badge id=navWeb>0</span></a>
+  <a class=item data-s=triaje onclick="go('triaje')"><span class=ic><svg viewBox="0 0 24 24"><path d="M3 12h4l2 6 4-14 2 8h6" /></svg></span>Triaje IA<span class=badge id=navTri>0</span></a>
   <div class=grp>Defensa</div>
   <a class=item data-s=vpn onclick="go('vpn')"><span class=ic><svg viewBox="0 0 24 24"><rect x=4 y=10 width=16 height=11 rx=2 /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg></span>VPN / IPsec</a>
   <a class=item data-s=mitre onclick="go('mitre')"><span class=ic><svg viewBox="0 0 24 24"><circle cx=12 cy=12 r=9 /><circle cx=12 cy=12 r=4.6 /><path d="M12 3v3M12 18v3M3 12h3M18 12h3" /></svg></span>MITRE ATT&CK</a>
@@ -257,7 +258,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
         <div class="card col4"><h3>Tipos de ataque</h3><div class=ch id=cTipos></div></div>
         <div class="card col4"><h3>Orígenes por país</h3><div class=ch id=cPais></div></div>
         <div class="card col4"><h3>Servidores</h3><div id=srvBox style="display:flex;flex-direction:column;gap:9px"></div></div>
-        <div class="card col12"><h3>Incidentes activos</h3><table class=tbl><thead><tr><th>Severidad</th><th>Origen</th><th>País</th><th>Técnica</th><th>Eventos</th><th>Confianza</th><th>Hora</th></tr></thead><tbody id=incTbody></tbody></table></div>
+        <div class="card col12"><h3>Incidentes activos</h3><table class=tbl><thead><tr><th>Riesgo</th><th>Severidad</th><th>Origen</th><th>País</th><th>Técnica</th><th>Eventos</th><th>Confianza</th><th>Hora</th></tr></thead><tbody id=incTbody></tbody></table></div>
       </div>
     </section>
     <section class=sec id=s_mapa>
@@ -270,6 +271,12 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
         <div class="card col12"><h3>Topología de ataque · tráfico en tiempo real <button onclick="replay()" style="float:right;background:var(--panel2);color:var(--acc);border:1px solid var(--line2);border-radius:8px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;text-transform:none;letter-spacing:0;display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" width=13 height=13 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d="M3 12a9 9 0 1 0 3-6.7M3 4v4h4" /></svg>Replay del ataque</button></h3><div id=topo></div></div>
         <div class="card col12"><h3>Incidentes</h3><div id=incWeb style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px"></div></div>
         <div class="card col12"><h3>Activos monitoreados</h3><div id=actBox style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px"></div></div>
+      </div>
+    </section>
+    <section class=sec id=s_triaje>
+      <div class=bento>
+        <div class="card col12 sitrep"><h3>Resumen de situación · generado por IA <span class=tag id=sitBadge style=margin-left:8px>analizando…</span></h3><div id=sitRep style="font-size:14.5px;line-height:1.7;color:var(--ink2)"></div></div>
+        <div class="card col12"><h3>Cola de triaje · incidentes priorizados por riesgo <span style="float:right;font-size:11px;color:var(--mut);text-transform:none;letter-spacing:0">Score = severidad · volumen · confianza IA · criticidad MITRE · reincidencia</span></h3><div id=triageList style="display:flex;flex-direction:column;gap:11px"></div></div>
       </div>
     </section>
     <section class=sec id=s_vpn><iframe id=vpnFrame src="about:blank"></iframe></section>
@@ -317,7 +324,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
 <script>
 let D=null,C={},mapReady=false,vpnLoaded=false,cur='resumen';
 let prev={proc:0,atk:0,inc:0,crit:0},epsN=[],epsA=[],hist={pet:[],atk:[],inc:[]},lastKeys=new Set();
-const TITLES={resumen:'Resumen',mapa:'Mapa de amenazas',web:'Tráfico web',vpn:'VPN / IPsec',pipe:'Cómo funciona',consola:'Consola en vivo',mitre:'MITRE ATT&CK',historial:'Historial',config:'Configuración'};
+const TITLES={resumen:'Resumen',mapa:'Mapa de amenazas',web:'Tráfico web',triaje:'Triaje IA',vpn:'VPN / IPsec',pipe:'Cómo funciona',consola:'Consola en vivo',mitre:'MITRE ATT&CK',historial:'Historial',config:'Configuración'};
 const SEV={'Crítica':'#ff5d6e','Alta':'#ffb340','Media':'#5b9bff','Baja':'#7c8798'};
 const FLAG={'Rusia':'🇷🇺','Ucrania':'🇺🇦','Alemania':'🇩🇪','Países Bajos':'🇳🇱','India':'🇮🇳','Brasil':'🇧🇷','Rumanía':'🇷🇴','Vietnam':'🇻🇳','Estados Unidos':'🇺🇸','China':'🇨🇳','Reino Unido':'🇬🇧','Francia':'🇫🇷','Nigeria':'🇳🇬','Corea del Sur':'🇰🇷','Irán':'🇮🇷','Turquía':'🇹🇷','México':'🇲🇽','Indonesia':'🇮🇩','Canadá':'🇨🇦','Sudáfrica':'🇿🇦','Perú':'🇵🇪'};
 const ce=id=>document.getElementById(id);
@@ -396,7 +403,7 @@ function render(){if(!D)return;const w=D.web,s=w.stats;
     delta(ce('dPet'),s.procesados,prev.proc||s.procesados);delta(ce('dAtk'),s.ataques,prev.atk||s.ataques);delta(ce('dInc'),s.incidentes,prev.inc||s.incidentes);delta(ce('dCrit'),s.criticos,prev.crit||s.criticos);
     ce('kTasa').textContent=(s.procesados?Math.round(100*s.ataques/s.procesados):0)+'% tasa';
     spark(ce('spPet'),hist.pet,CV('--blue'));spark(ce('spAtk'),hist.atk,CV('--amb'));spark(ce('spInc'),hist.inc,CV('--acc'));
-    gauge('cGauge',s.health);epsChart();dona('cTipos',w.por_tipo);paisChart();srvBox(w.activos);incTable(w.incidentes);}
+    gauge('cGauge',s.health);epsChart();dona('cTipos',w.por_tipo);paisChart();srvBox(w.activos);incTable(w.incidentes);triaje(w.incidentes);}
   if(cur==='mapa')updateMapa();
   if(cur==='web'){topo(w);incList(w.incidentes,'incWeb');actBox(w.activos);}
   if(cur==='consola')consola(w.feed);
@@ -428,10 +435,70 @@ function paisChart(){const c=mk('cPais');if(!c||!D.geo)return;const agg={};D.geo
 function srvBox(act){ce('srvBox').innerHTML=(act||[]).map(a=>{const col=a.estado==='Crítico'?'#ff5d6e':a.estado==='Atención'?'#ffb340':'#34d399';
   return `<div class=srv><div class=r><b style=font-size:13px>${esc(a.nombre)}</b><span class=pill style="background:${col}22;color:${col}">${a.estado}</span></div><div style="color:var(--mut);font-size:11px;margin:5px 0">${a.peticiones} pet · ${a.ataques} ataque · ${a.incidentes} inc</div><div class=mini><i style="width:${a.salud}%;background:${col}"></i></div></div>`;}).join('')||'<span style=color:var(--mut)>—</span>';}
 function fq(){return (ce('q')&&ce('q').value||'').toLowerCase().trim();}
+/* ===== Motor de puntuación de riesgo (algoritmo ponderado, 0-100) ===== */
+const MITRE_W={T1190:12,T1133:11,T1210:11,T1059:10,T1499:9,T1110:8,T1046:6,T1595:5,T1071:7};
+const MITRE_NOM={T1190:'Exploit de servicio público',T1110:'Fuerza bruta',T1046:'Escaneo de red',T1133:'Acceso remoto externo',T1499:'Denegación de servicio',T1059:'Ejecución de comandos'};
+function riesgo(i){
+  const fsev={'Crítica':40,'Alta':28,'Media':15,'Baja':6}[i.sev]||10;
+  const fvol=Math.min(20,Math.round(Math.log2((i.ev||1)+1)*4.2));        // volumen (escala log)
+  const fia={'Alta':18,'Media':10,'Baja':4}[i.conf]||6;                   // confianza del modelo IA
+  const tecs=(i.tecnicas&&i.tecnicas.length?i.tecnicas:[i.mitre]).filter(Boolean);
+  const fmit=Math.min(14,Math.max(0,...tecs.map(t=>MITRE_W[t]||5)));       // criticidad MITRE
+  const frec=Math.min(10,Math.max(0,(tecs.length-1)*5));                  // multi-técnica / reincidencia
+  const score=Math.max(1,Math.min(100,fsev+fvol+fia+fmit+frec));
+  const banda=score>=70?['CRÍTICO','#ff5d6e']:score>=45?['ALTO','#ffb340']:score>=25?['MEDIO','#5b9bff']:['BAJO','#7c8798'];
+  return {score,banda,f:{Severidad:fsev,Volumen:fvol,'IA':fia,MITRE:fmit,'Reincid.':frec}};
+}
+function accion(i,r){
+  if(r.score>=70)return'Bloquear la IP de inmediato y aislar el servidor afectado.';
+  if((i.tipos||[]).some(t=>/fuerza|brute/i.test(t)))return'Forzar bloqueo tras N intentos y habilitar MFA en el acceso.';
+  if((i.tipos||[]).some(t=>/escaneo|scan/i.test(t)))return'Limitar tasa (rate-limit) y ocultar banners del servicio.';
+  if(r.score>=45)return'Bloquear la IP y revisar los logs del servidor objetivo.';
+  return'Mantener en observación; añadir a lista de vigilancia.';
+}
+/* ===== Resumen de situación en lenguaje natural (NLG local) ===== */
+function sitReport(inc,ipP){
+  const n=inc.length;
+  if(!n)return{txt:'<b style=color:var(--grn)>Sin incidentes activos.</b> El tráfico analizado es consistente con operación normal; ninguna IP supera el umbral de riesgo.',badge:['estable','var(--grn)']};
+  const ranked=inc.map(i=>({i,r:riesgo(i)})).sort((a,b)=>b.r.score-a.r.score);
+  const crit=ranked.filter(x=>x.r.score>=70).length, alto=ranked.filter(x=>x.r.score>=45&&x.r.score<70).length;
+  const cPais={},cTec={};inc.forEach(i=>{const p=ipP[i.ip]||'origen desconocido';cPais[p]=(cPais[p]||0)+1;(i.tipos||[]).forEach(t=>cTec[t]=(cTec[t]||0)+1);});
+  const topPais=Object.entries(cPais).sort((a,b)=>b[1]-a[1])[0];
+  const topTec=Object.entries(cTec).sort((a,b)=>b[1]-a[1])[0];
+  const peor=ranked[0];
+  const g=(FLAG[ipP[peor.i.ip]]||'');
+  let txt=`Se detectaron <b style=color:var(--ink)>${n} incidentes activos</b>`;
+  txt+=crit?`, de los cuales <b style=color:#ff5d6e>${crit} ${crit>1?'son de riesgo crítico':'es de riesgo crítico'}</b>`:'';
+  txt+=alto?` y <b style=color:#ffb340>${alto} de riesgo alto</b>`:'';
+  txt+='. ';
+  if(topPais)txt+=`El mayor volumen de origen proviene de <b>${esc(topPais[0])}</b> (${topPais[1]} IP${topPais[1]>1?'s':''}). `;
+  if(topTec)txt+=`La técnica predominante es <b>${esc(topTec[0])}</b>. `;
+  txt+=`La amenaza prioritaria es ${g} <b class=mono style=color:${peor.r.banda[1]}>${esc(peor.i.ip)}</b> con score <b style=color:${peor.r.banda[1]}>${peor.r.score}/100</b> — ${esc(accion(peor.i,peor.r))}`;
+  const badge=crit?['acción requerida','#ff5d6e']:alto?['elevado','#ffb340']:['monitoreo','#5b9bff'];
+  return {txt,badge};
+}
+function triaje(inc){const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);
+  const rep=sitReport(inc||[],ipP);
+  if(ce('sitRep'))ce('sitRep').innerHTML=rep.txt;
+  if(ce('sitBadge')){ce('sitBadge').textContent=rep.badge[0];ce('sitBadge').style.color=rep.badge[1];ce('sitBadge').style.borderColor=rep.badge[1]+'66';}
+  if(ce('navTri'))ce('navTri').textContent=(inc||[]).length;
+  const ranked=(inc||[]).map(i=>({i,r:riesgo(i)})).sort((a,b)=>b.r.score-a.r.score);
+  const box=ce('triageList');if(!box)return;
+  box.innerHTML=ranked.map(({i,r})=>{const p=ipP[i.ip]||'—',idx=D.web.incidentes.indexOf(i);
+    const bars=Object.entries(r.f).map(([k,v])=>`<div style="text-align:center"><div style="height:34px;width:20px;background:var(--panel2);border-radius:4px;position:relative;overflow:hidden;margin:0 auto"><i style="position:absolute;bottom:0;left:0;right:0;height:${Math.round(v/14*100)}%;background:${r.banda[1]}"></i></div><div style="font-size:9px;color:var(--mut);margin-top:3px">${k}</div></div>`).join('');
+    return `<div onclick=openInc(${idx}) style="cursor:pointer;display:flex;align-items:center;gap:16px;background:var(--panel2);border:1px solid var(--line);border-left:3px solid ${r.banda[1]};border-radius:12px;padding:13px 16px">
+      <div style="text-align:center;min-width:64px"><div style="font-size:30px;font-weight:800;color:${r.banda[1]};line-height:1">${r.score}</div><div style="font-size:9.5px;color:var(--mut)">/ 100</div><span class=pill style="background:${r.banda[1]}22;color:${r.banda[1]};font-size:9.5px;margin-top:3px;display:inline-block">${r.banda[0]}</span></div>
+      <div style="flex:1;min-width:0">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b class=mono style=color:var(--ink)>${FLAG[p]||''} ${esc(i.ip)}</b><span class=tag>${esc(i.mitre)}</span><span style="color:var(--mut);font-size:12px">${esc((i.tipos||[]).join(', '))} · ${i.ev} eventos · ${esc(p)}</span></div>
+        <div style="margin-top:6px;font-size:12.5px;color:var(--ink2)"><b style=color:${r.banda[1]}>Acción recomendada:</b> ${esc(accion(i,r))}</div>
+      </div>
+      <div style="display:flex;gap:7px;align-items:flex-end">${bars}</div>
+    </div>`;}).join('')||'<span style=color:var(--mut)>Sin incidentes en cola.</span>';}
 function incTable(inc){const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);const f=fq();
   let rows=(inc||[]).filter(i=>!f||i.ip.includes(f)||(i.mitre||'').toLowerCase().includes(f)||(ipP[i.ip]||'').toLowerCase().includes(f));
-  ce('incTbody').innerHTML=rows.slice(0,12).map(i=>{const col=SEV[i.sev]||'#888',p=ipP[i.ip]||'—';
-   return `<tr onclick=openInc(${D.web.incidentes.indexOf(i)}) style=cursor:pointer><td><span class=pill style="background:${col}22;color:${col}">${esc(i.sev)}</span></td><td class=mono style=color:var(--ink)>${esc(i.ip)}</td><td>${FLAG[p]?`<span class=flag>${FLAG[p]}</span>`:''}${esc(p)}</td><td>${esc((i.tipos||[]).join(', '))} <span class=tag>${esc(i.mitre)}</span></td><td class=mono>${i.ev}</td><td><div style=display:flex;align-items:center;gap:7px><div class=mini style=width:54px><i style="width:${i.conf==='Alta'?90:i.conf==='Media'?55:25}%;background:${col}"></i></div><span style=color:var(--mut);font-size:11px>${esc(i.conf)}</span></div></td><td style=color:var(--mut)>${esc(i.ini)}</td></tr>`;}).join('')||'<tr><td colspan=7 style=color:var(--mut);padding:14px>Sin coincidencias</td></tr>';}
+  rows=rows.map(i=>({i,r:riesgo(i)})).sort((a,b)=>b.r.score-a.r.score);
+  ce('incTbody').innerHTML=rows.slice(0,12).map(({i,r})=>{const col=SEV[i.sev]||'#888',p=ipP[i.ip]||'—';
+   return `<tr onclick=openInc(${D.web.incidentes.indexOf(i)}) style=cursor:pointer><td><span style="display:inline-flex;align-items:center;gap:7px"><b style="color:${r.banda[1]};font-size:15px;font-variant-numeric:tabular-nums">${r.score}</b><div class=mini style=width:46px><i style="width:${r.score}%;background:${r.banda[1]}"></i></div></span></td><td><span class=pill style="background:${col}22;color:${col}">${esc(i.sev)}</span></td><td class=mono style=color:var(--ink)>${esc(i.ip)}</td><td>${FLAG[p]?`<span class=flag>${FLAG[p]}</span>`:''}${esc(p)}</td><td>${esc((i.tipos||[]).join(', '))} <span class=tag>${esc(i.mitre)}</span></td><td class=mono>${i.ev}</td><td><div style=display:flex;align-items:center;gap:7px><div class=mini style=width:54px><i style="width:${i.conf==='Alta'?90:i.conf==='Media'?55:25}%;background:${col}"></i></div><span style=color:var(--mut);font-size:11px>${esc(i.conf)}</span></div></td><td style=color:var(--mut)>${esc(i.ini)}</td></tr>`;}).join('')||'<tr><td colspan=8 style=color:var(--mut);padding:14px>Sin coincidencias</td></tr>';}
 function incList(inc,box){const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);
   ce(box).innerHTML=(inc||[]).map(i=>{const col=SEV[i.sev]||'#888',p=ipP[i.ip]||'';
   return `<div class=srv onclick=openInc(${D.web.incidentes.indexOf(i)}) style="margin-bottom:8px;border-left:3px solid ${col};cursor:pointer"><div class=r><b class=mono>${FLAG[p]||''} ${esc(i.ip)}</b><span class=pill style="background:${col}22;color:${col}">${esc(i.sev)}</span></div><div style="color:var(--mut);font-size:11px;margin-top:4px">${i.ev} ev · ${esc((i.tipos||[]).join(', '))} · ${esc(i.mitre)}</div></div>`;}).join('')||'<span style=color:var(--mut)>Sin incidentes</span>';}
