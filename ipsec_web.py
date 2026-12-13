@@ -236,8 +236,8 @@ _PAGINA = r"""<!doctype html><html lang=es><head><meta charset=utf-8>
 <title>Cyber4 · VPN / IPsec</title>
 <script src="/echarts.min.js"></script>
 <style>
-:root{--gran:#9E1B32;--grana2:#ff5d6c;--teal:#1aa89a;--bg:#0b111c;--bg2:#0e1726;
---card:#131d2e;--card2:#0f1826;--line:#223049;--tx:#e9eff8;--mut:#8ba0bd}
+:root{--gran:#4fd9ff;--grana2:#ff5d6e;--teal:#4fd9ff;--bg:#080a0f;--bg2:#0e0e11;
+--card:#111826;--card2:#0e1420;--line:#1c2638;--tx:#e9eff9;--mut:#8493ab}
 *{box-sizing:border-box}html,body{margin:0}
 body{background:radial-gradient(1200px 500px at 70% -10%,#17233b 0,var(--bg) 55%);
 color:var(--tx);font-family:system-ui,Segoe UI,Arial;line-height:1.5;min-height:100vh}
@@ -489,56 +489,47 @@ function buildTunnel(d){
   const peer=(d.peers&&d.peers[0]&&d.peers[0].remote)||'Oficina / peer';
   const router=ctx.identidad||'Mi Mikrotik';
   const atks=(d.incidentes||[]).slice(0,3);
-  const ax=[430,520,610];
-  const attackers=atks.map((i,k)=>{
-    const x=ax[k]||430, y=270, col=SEVCOL[i.severidad]||'#ff5d6c';
-    return `<line x1="${x}" y1="${y-10}" x2="318" y2="166" stroke="${col}" stroke-width="1.6" class="atk" opacity=".85"/>
-      <g class="pulse"><polygon points="${x},${y-11} ${x+9},${y+6} ${x-9},${y+6}" fill="${col}22" stroke="${col}" stroke-width="1.5"/>
-      <text x="${x}" y="${y+20}" fill="${col}" font-size="10" text-anchor="middle">${esc(i.ip)}</text></g>`;
-  }).join('');
-  const drop=atks.length?`<g><circle cx="316" cy="150" r="13" fill="#ff5d6c22" stroke="#ff5d6c" stroke-width="1.5"/>
-      <text x="316" y="155" fill="#ff5d6c" font-size="13" text-anchor="middle">✕</text>
-      <text x="316" y="118" fill="#ff8a95" font-size="10" text-anchor="middle">DROP</text></g>`:'';
-  const enc=[0,0.33,0.66].map(t=>`<circle r="4.6" fill="#35d08a"><animateMotion dur="2.6s" begin="${(t*2.6).toFixed(2)}s" repeatCount="indefinite"><mpath xlink:href="#tun" href="#tun"/></animateMotion></circle>`).join('')
-    +[0.16,0.5,0.83].map(t=>`<circle r="4.6" fill="#39d6c7"><animateMotion dur="2.6s" begin="${(t*2.6).toFixed(2)}s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1" calcMode="linear"><mpath xlink:href="#tun" href="#tun"/></animateMotion></circle>`).join('');
+  const ax=[430,515,600];
+  const AC='#4fd9ff', EN='#2ddf9b', BL='#5b9bff', RD='#ff5d6e';
+  const pkM=(id,c,n,dur,rev)=>{let o='';for(let k=0;k<n;k++){const kp=rev?'keyPoints="1;0" keyTimes="0;1" calcMode="linear"':'';o+=`<circle r=4 fill="${c}" filter="url(#g2)"><animateMotion dur="${dur}s" begin="${(k*dur/n).toFixed(2)}s" repeatCount="indefinite" ${kp}><mpath xlink:href="#${id}" href="#${id}"/></animateMotion></circle>`;}return o;};
+  const pkP=(path,c,n,dur)=>{let o='';for(let k=0;k<n;k++)o+=`<circle r=3.4 fill="${c}" filter="url(#g2)"><animateMotion dur="${dur}s" begin="${(k*dur/n).toFixed(2)}s" repeatCount="indefinite" path="${path}"/></circle>`;return o;};
+  let attackers='';
+  atks.forEach((i,k)=>{const x=ax[k]||430,y=276,col=SEVCOL[i.severidad]||RD,id='atk'+k;
+    attackers+=`<path id="${id}" d="M${x} ${y-12} Q ${x} 210 300 174" fill=none stroke="${col}" stroke-width="1.2" stroke-dasharray="4 5" opacity=".4"/>
+      <polygon points="${x},${y-12} ${x+9},${y+6} ${x-9},${y+6}" fill="${col}22" stroke="${col}" stroke-width="1.4"/>
+      <text x="${x}" y="${y+20}" fill="${col}" font-size="10" text-anchor="middle">${esc(i.ip)}</text>
+      <circle r=3.2 fill="${col}" filter="url(#g2)"><animateMotion dur="1.6s" begin="${(k*0.4).toFixed(2)}s" repeatCount="indefinite" keyPoints="0;0.8" keyTimes="0;1" calcMode="linear"><mpath xlink:href="#${id}" href="#${id}"/></animateMotion></circle>`;});
+  const drop=atks.length?`<g><circle cx="300" cy="150" r="13" fill="#ff5d6e22" stroke="${RD}" stroke-width="1.5"/><text x="300" y="155" fill="${RD}" font-size="13" text-anchor="middle">✕</text><text x="300" y="120" fill="#ff93a0" font-size="10" text-anchor="middle">DROP</text></g>`:'';
   return `<div class=card>
    <h2>Viaje de los paquetes IPsec</h2>
-   <p class=hint>Cómo viajan tus datos: salen en claro de tu red, el Mikrotik los <b style="color:#35d08a">cifra</b> y los manda por un túnel seguro sobre internet hasta la oficina. Los intentos de intrusión chocan con el firewall y no entran al túnel.</p>
+   <p class=hint>Tus datos salen en claro de la LAN, el Mikrotik los <b style="color:${EN}">cifra (ESP)</b> y viajan por un túnel seguro hasta la oficina. Los intentos de intrusión chocan con el firewall y no entran al túnel.</p>
    <div class=tunnel-wrap>
-   <svg viewBox="0 0 1000 300" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" style="width:100%;height:auto">
-     <defs><linearGradient id="tg" x1=0 y1=0 x2=1 y2=0><stop offset=0 stop-color="#1aa89a"/><stop offset=1 stop-color="#35d08a"/></linearGradient></defs>
-     <path id="tun" d="M254,150 C430,52 570,52 746,150" fill="none" stroke="url(#tg)" stroke-width="22" opacity=".16" stroke-linecap="round"/>
-     <path d="M254,150 C430,52 570,52 746,150" fill="none" stroke="url(#tg)" stroke-width="2" stroke-dasharray="7 9" class="flow"/>
-     <g><rect x="487" y="34" width="26" height="23" rx="5" fill="#0f1826" stroke="#35d08a" stroke-width="1.5"/>
-        <path d="M494,44 a6,6 0 0,1 12,0 v3" fill="none" stroke="#35d08a" stroke-width="1.6"/>
-        <rect x="496" y="44" width="8" height="8" rx="1.5" fill="#35d08a"/>
-        <text x="500" y="84" fill="#8ba0bd" font-size="11" text-anchor="middle">ESP cifrado</text></g>
-     <g><rect x="40" y="128" width="54" height="44" rx="8" fill="#13203a" stroke="#223049"/>
-        <text x="67" y="155" fill="#9fb3cf" font-size="11" text-anchor="middle">LAN</text>
-        <text x="67" y="190" fill="#8ba0bd" font-size="11" text-anchor="middle">Tu red</text></g>
-     <line x1="94" y1="150" x2="226" y2="150" stroke="#2a3a57" stroke-width="2"/>
-     <circle r="3.6" fill="#4da3ff"><animateMotion dur="1.6s" repeatCount="indefinite" path="M94,150 L226,150"/></circle>
-     <g><rect x="226" y="124" width="58" height="52" rx="9" fill="#15233d" stroke="url(#tg)" stroke-width="1.6"/>
-        <text x="255" y="155" font-size="16" text-anchor="middle">🛡️</text>
-        <text x="255" y="196" fill="#c7d4e6" font-size="10.5" text-anchor="middle">${esc(router)}</text></g>
+   <svg viewBox="0 0 1000 320" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" style="width:100%;height:auto">
+     <defs>
+       <linearGradient id="tg" x1=0 y1=0 x2=1 y2=0><stop offset=0 stop-color="${AC}"/><stop offset=1 stop-color="${EN}"/></linearGradient>
+       <filter id="g2" x=-60% y=-60% width=220% height=220%><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+     </defs>
+     <path id="tun" d="M266 150 C440 52 560 52 734 150" fill=none stroke="url(#tg)" stroke-width="22" opacity=".14" stroke-linecap="round"/>
+     <path d="M266 150 C440 52 560 52 734 150" fill=none stroke="url(#tg)" stroke-width="1.6" stroke-dasharray="7 9" class="flow"/>
+     <g><rect x="482" y="34" width="36" height="24" rx="6" fill="#0e1420" stroke="${EN}" stroke-width="1.4"/><path d="M491 44 a9 9 0 0 1 18 0 v3" fill=none stroke="${EN}" stroke-width="1.5"/><rect x="494" y="44" width="12" height="9" rx="2" fill="${EN}"/><text x="500" y="82" fill="var(--mut)" font-size="11" text-anchor="middle">ESP · IKEv2 · AES-256</text></g>
+     <g><rect x="34" y="128" width="54" height="44" rx="9" fill="var(--card2)" stroke="var(--line)"/><text x="61" y="155" fill="#9fb3cf" font-size="11" text-anchor="middle">LAN</text><text x="61" y="190" fill="var(--mut)" font-size="11" text-anchor="middle">Tu red</text></g>
+     <path id="l1" d="M88 150 H230" stroke="var(--line)" stroke-width="1.6" opacity=".5"/>
+     <g><rect x="230" y="122" width="62" height="56" rx="10" fill="var(--card2)" stroke="url(#tg)" stroke-width="1.7"/><text x="261" y="156" font-size="18" text-anchor="middle">🛡️</text><text x="261" y="198" fill="#c7d4e6" font-size="10.5" text-anchor="middle">${esc(router)}</text></g>
      ${drop}
      <text x="500" y="150" fill="#44546f" font-size="12" text-anchor="middle">internet</text>
-     <ellipse cx="500" cy="150" rx="150" ry="8" fill="none" stroke="#1b2740" stroke-dasharray="3 7"/>
-     <g><rect x="716" y="124" width="58" height="52" rx="9" fill="#15233d" stroke="url(#tg)" stroke-width="1.6"/>
-        <text x="745" y="155" font-size="16" text-anchor="middle">🏢</text>
-        <text x="745" y="196" fill="#c7d4e6" font-size="10.5" text-anchor="middle">Oficina</text></g>
-     <line x1="774" y1="150" x2="906" y2="150" stroke="#2a3a57" stroke-width="2"/>
-     <circle r="3.6" fill="#4da3ff"><animateMotion dur="1.6s" begin=".5s" repeatCount="indefinite" path="M906,150 L774,150"/></circle>
-     <g><rect x="906" y="128" width="54" height="44" rx="8" fill="#13203a" stroke="#223049"/>
-        <text x="933" y="155" fill="#9fb3cf" font-size="11" text-anchor="middle">LAN</text>
-        <text x="933" y="190" fill="#8ba0bd" font-size="10" text-anchor="middle">${esc(peer)}</text></g>
-     ${enc}
+     <ellipse cx="500" cy="150" rx="150" ry="8" fill=none stroke="#17202e" stroke-dasharray="3 7"/>
+     <g><rect x="708" y="122" width="62" height="56" rx="10" fill="var(--card2)" stroke="url(#tg)" stroke-width="1.7"/><text x="739" y="156" font-size="18" text-anchor="middle">🏢</text><text x="739" y="198" fill="#c7d4e6" font-size="10.5" text-anchor="middle">Oficina</text></g>
+     <path id="l2" d="M770 150 H912" stroke="var(--line)" stroke-width="1.6" opacity=".5"/>
+     <g><rect x="912" y="128" width="54" height="44" rx="9" fill="var(--card2)" stroke="var(--line)"/><text x="939" y="155" fill="#9fb3cf" font-size="11" text-anchor="middle">LAN</text><text x="939" y="190" fill="var(--mut)" font-size="10" text-anchor="middle">${esc(peer)}</text></g>
+     ${pkP('M88 150 H230', BL, 3, 2.0)}
+     ${pkM('tun', EN, 3, 2.6, false)}${pkM('tun', AC, 3, 2.6, true)}
+     ${pkP('M912 150 H770', BL, 3, 2.0)}
      ${attackers}
    </svg></div>
-   <div class=row style="gap:18px;margin-top:8px">
-     <span class=msg><span class=dot style="background:#4da3ff"></span>Tráfico en claro (LAN)</span>
-     <span class=msg><span class=dot style="background:#35d08a"></span>Cifrado en el túnel (ESP)</span>
-     ${atks.length?'<span class=msg><span class=dot style="background:#ff5d6c"></span>Intento de intrusión bloqueado</span>':''}
+   <div class=row style="gap:18px;margin-top:10px">
+     <span class=msg><span class=dot style="background:${BL}"></span>Tráfico en claro (LAN)</span>
+     <span class=msg><span class=dot style="background:${EN}"></span>Cifrado en el túnel (ESP)</span>
+     ${atks.length?`<span class=msg><span class=dot style="background:${RD}"></span>Intrusión bloqueada en el firewall</span>`:''}
    </div>
   </div>`;
 }
