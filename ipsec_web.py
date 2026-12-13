@@ -2,19 +2,22 @@
 """
 Cyber4 · módulo web IPsec / VPN
 ===============================
-Página integrada en el servidor (/ipsec) donde el usuario escribe las
-credenciales de su Mikrotik una sola vez, Cyber4 se conecta solo por SSH,
-trae los logs de IPsec, los analiza y muestra las intrusiones — con
-explicación MITRE, recomendaciones y reglas de bloqueo para RouterOS.
+Página integrada en el servidor (/ipsec). El usuario escribe las credenciales
+de su Mikrotik una vez, Cyber4 se conecta por SSH, trae los logs de IPsec, los
+analiza y muestra las intrusiones con gráficos, explicación MITRE, peers
+activos, recomendaciones y reglas de bloqueo para RouterOS.
 
-Seguridad: las credenciales NO se suben al repositorio. Solo se guardan en
+Dos modos separados: "Monitoreo real" (router) y "Demostración" (escenarios).
+
+Seguridad: las credenciales NUNCA se suben al repositorio. Solo se guardan en
 este equipo si el usuario marca "recordar", en credenciales_mikrotik.json
-(archivo ignorado por .gitignore). La contraseña nunca se devuelve al cliente.
-
-Se activa desde servidor.py con:  ipsec_web.registrar(app)
+(ignorado por .gitignore). La contraseña nunca se devuelve al cliente.
 """
 import os
+import re
 import json
+import math
+from collections import Counter
 from flask import request, jsonify, Response
 
 import motor_ipsec
@@ -48,7 +51,62 @@ def _borrar_cred():
         pass
 
 
-# ───────────────────────── armado de la respuesta ─────────────────────────
+# ───────────────────────── peers activos (RouterOS) ─────────────────────────
+def _parse_peers(lineas):
+    peers = []
+    for ln in lineas or []:
+        pares = dict(re.findall(r'([a-z0-9\-]+)=("[^"]*"|\S+)', ln))
+        if not pares:
+            continue
+        g = lambda k: (pares.get(k, "") or "").strip('"')
+        remote = g("remote-address") or g("address")
+        if not remote:
+            continue
+        peers.append({
+            "remote": remote,
+            "state": g("state") or "—",
+            "uptime": g("uptime") or "—",
+            "side": g("side") or "",
+            "rx": g("rx-bytes"), "tx": g("tx-bytes"),
+        })
+    return peers
+
+
+# ───────────────────────── agregaciones para gráficos ─────────────────────────
+def _agregados(eventos, incidentes):
+    cat = Counter()
+    for e in eventos:
+        c = e["categoria"]
+        cat["normal" if c == "informativo" else c] += 1
+
+    atk = [e for e in eventos if e["categoria"] != "informativo"]
+    top = Counter((e["ip"] or "desconocida") for e in atk).most_common(8)
+
+    n = len(eventos)
+    bins = min(30, max(1, n))
+    size = max(1, math.ceil(n / bins)) if n else 1
+    labels, norm, ata = [], [], []
+    for b in range(0, n, size):
+        chunk = eventos[b:b + size]
+        labels.append((chunk[0]["tiempo"] or str(b))[-8:])
+        norm.append(sum(1 for e in chunk if e["categoria"] == "informativo"))
+        ata.append(sum(1 for e in chunk if e["categoria"] != "informativo"))
+
+    sev = Counter(i["severidad"] for i in incidentes)
+    return {
+        "categorias": dict(cat),
+        "top_ips": top,
+        "serie": {"labels": labels, "normal": norm, "ataque": ata},
+        "severidad": {k: sev.get(k, 0) for k in ("Crítica", "Alta", "Media", "Baja")},
+    }
+
+
+def _salud(incidentes):
+    pen = {"Crítica": 25, "Alta": 12, "Media": 5, "Baja": 2}
+    s = 100 - sum(pen.get(i["severidad"], 0) for i in incidentes)
+    return max(0, min(100, s))
+
+
 def _mitre_detectado(incidentes):
     codes = []
     for i in incidentes:
@@ -66,13 +124,20 @@ def _estado(stats):
     return "NORMAL", "#35d08a"
 
 
-def _respuesta(fuente, contexto, stats, incidentes):
+def _respuesta(fuente, contexto, stats, incidentes, eventos):
     estado, color = _estado(stats)
+    peers = _parse_peers((contexto or {}).get("peers_activos", []))
+    proc = max(1, stats.get("procesados", 0))
     return {
         "fuente": fuente,
         "estado": estado, "estado_color": color,
-        "contexto": contexto or {},
+        "salud": _salud(incidentes),
+        "tasa": round(100 * stats.get("eventos_ataque", 0) / proc, 1),
+        "contexto": {"identidad": (contexto or {}).get("identidad", ""),
+                     "n_peers": len(peers)},
+        "peers": peers,
         "stats": stats,
+        "agg": _agregados(eventos, incidentes),
         "mitre": _mitre_detectado(incidentes),
         "incidentes": incidentes,
     }
@@ -120,10 +185,10 @@ def registrar(app):
         if not (f.endswith(".log") and os.path.exists(ruta)):
             return jsonify({"error": "Ejemplo no encontrado."}), 404
         texto = open(ruta, encoding="utf-8", errors="ignore").read()
-        _ev, stats, inc = motor_ipsec.analizar(texto, servidor=f.replace(".log", ""))
+        ev, stats, inc = motor_ipsec.analizar(texto, servidor=f.replace(".log", ""))
         return jsonify(_respuesta(f"Ejemplo: {f}",
                                   {"identidad": f.replace('.log', ''), "peers_activos": []},
-                                  stats, inc))
+                                  stats, inc, ev))
 
     @app.route("/api/ipsec/pull", methods=["POST"])
     def ipsec_pull():
@@ -134,7 +199,6 @@ def registrar(app):
         puerto = d.get("puerto") or 22
         if not host or not usuario:
             return jsonify({"error": "Faltan host y usuario."}), 400
-        # recordar (o no) en este equipo — NUNCA en el repo
         if d.get("recordar"):
             _guardar_cred({"host": host, "usuario": usuario, "puerto": puerto,
                            "password": password})
@@ -147,7 +211,7 @@ def registrar(app):
         except Exception as e:                               # noqa: BLE001
             return jsonify({"error": f"Error inesperado: {e}"}), 200
         return jsonify(_respuesta(f"Router {r['contexto'].get('identidad') or host}",
-                                  r["contexto"], r["stats"], r["incidentes"]))
+                                  r["contexto"], r["stats"], r["incidentes"], r["eventos"]))
 
     @app.route("/api/ipsec/reglas")
     def ipsec_reglas():
@@ -165,67 +229,109 @@ def registrar(app):
 # ───────────────────────── la página (HTML) ─────────────────────────
 _PAGINA = r"""<!doctype html><html lang=es><head><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1">
-<title>Cyber4 · VPN / IPsec</title><style>
-:root{--gran:#9E1B32;--teal:#1aa89a;--bg:#0e1420;--card:#161e2e;--line:#243049;
---tx:#e7edf6;--mut:#8ba0bd}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);
-font-family:system-ui,Segoe UI,Arial;line-height:1.5}
-header{background:linear-gradient(90deg,#0b1320,#15243a);border-bottom:1px solid var(--line);
-padding:14px 22px;display:flex;align-items:center;gap:12px}
-.logo{width:34px;height:34px;border-radius:9px;background:var(--gran);display:flex;
-align-items:center;justify-content:center;font-weight:800;color:#fff}
-header b{font-size:18px}header .sub{color:var(--mut);font-size:13px}
-a.volver{margin-left:auto;color:var(--teal);text-decoration:none;font-size:14px}
-.wrap{max-width:1000px;margin:22px auto;padding:0 18px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;
-padding:18px 20px;margin-bottom:18px}
+<title>Cyber4 · VPN / IPsec</title>
+<script src="/echarts.min.js"></script>
+<style>
+:root{--gran:#9E1B32;--grana2:#ff5d6c;--teal:#1aa89a;--bg:#0b111c;--bg2:#0e1726;
+--card:#131d2e;--card2:#0f1826;--line:#223049;--tx:#e9eff8;--mut:#8ba0bd}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:radial-gradient(1200px 500px at 70% -10%,#17233b 0,var(--bg) 55%);
+color:var(--tx);font-family:system-ui,Segoe UI,Arial;line-height:1.5;min-height:100vh}
+/* header */
+header{position:sticky;top:0;z-index:20;background:rgba(11,17,28,.82);
+backdrop-filter:blur(8px);border-bottom:1px solid var(--line);
+padding:12px 22px;display:flex;align-items:center;gap:13px}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--tx)}
+.brand:hover{opacity:.9}.brand b{font-size:18px;letter-spacing:.3px}
+.brand .sub{display:block;color:var(--mut);font-size:12px;margin-top:-2px}
+.nav{margin-left:auto;display:flex;gap:16px;align-items:center}
+.nav a{color:var(--mut);text-decoration:none;font-size:14px;padding:6px 10px;border-radius:8px}
+.nav a:hover{color:var(--tx);background:#18243a}
+.wrap{max-width:1180px;margin:20px auto;padding:0 18px}
+/* tabs */
+.tabs{display:inline-flex;background:var(--card2);border:1px solid var(--line);
+border-radius:12px;padding:4px;margin-bottom:16px}
+.tab{padding:9px 18px;border-radius:9px;cursor:pointer;color:var(--mut);font-size:14px;font-weight:600}
+.tab.on{background:var(--gran);color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:18px 20px;margin-bottom:16px}
 h2{margin:0 0 4px;font-size:16px}.hint{color:var(--mut);font-size:13px;margin:0 0 14px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media(max-width:620px){.grid{grid-template-columns:1fr}}
-label{display:block;font-size:12.5px;color:var(--mut);margin:0 0 4px}
-input{width:100%;background:#0c1322;border:1px solid var(--line);border-radius:9px;
-padding:10px 12px;color:var(--tx);font-size:14px}
-.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
-button{background:var(--gran);color:#fff;border:0;border-radius:9px;padding:11px 18px;
-font-size:14px;font-weight:600;cursor:pointer}button.sec{background:#223052}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.grid2{grid-template-columns:1fr}}
+label{display:block;font-size:12.5px;color:var(--mut);margin:0 0 5px}
+input,select{width:100%;background:#0b1322;border:1px solid var(--line);border-radius:10px;
+padding:11px 13px;color:var(--tx);font-size:14px}
+.row{display:flex;gap:11px;align-items:center;flex-wrap:wrap;margin-top:15px}
+button{background:var(--gran);color:#fff;border:0;border-radius:10px;padding:12px 20px;
+font-size:14px;font-weight:600;cursor:pointer;transition:.15s}
+button:hover{filter:brightness(1.08)}button.sec{background:#223052}
 button:disabled{opacity:.5;cursor:default}
-select{background:#0c1322;border:1px solid var(--line);border-radius:9px;color:var(--tx);
-padding:10px 12px;font-size:14px}
-.chk{display:flex;align-items:center;gap:7px;color:var(--mut);font-size:13px}
-.chk input{width:auto}
-.kpis{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 2px}
-.kpi{background:#0c1322;border:1px solid var(--line);border-radius:11px;padding:10px 16px;
-text-align:center;min-width:92px}.kpi b{display:block;font-size:22px}.kpi span{font-size:11.5px;color:var(--mut)}
-.estado{display:inline-block;padding:5px 14px;border-radius:16px;font-weight:800;color:#0b1320;font-size:13px}
-.inc{border:1px solid var(--line);border-left-width:5px;border-radius:10px;padding:12px 15px;margin:10px 0;background:#121a28}
-.inc h3{margin:0;font-size:15px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
-.pill{font-size:11px;padding:3px 10px;border-radius:12px;font-weight:700}
-.meta{color:var(--mut);font-size:12.5px;margin:6px 0}
-.det{display:none;margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
-.det.open{display:block}
-.mitre{background:#0c1322;border-radius:8px;padding:8px 11px;margin:6px 0;font-size:13px}
-.mitre b{color:var(--teal)}
+.chk{display:flex;align-items:center;gap:7px;color:var(--mut);font-size:13px}.chk input{width:auto}
+/* resultado */
+.topline{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.estado{display:inline-block;padding:5px 15px;border-radius:16px;font-weight:800;color:#0b1320;font-size:13px}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+@media(max-width:860px){.kpis{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:480px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:linear-gradient(180deg,#132033,#0e1726);border:1px solid var(--line);
+border-radius:13px;padding:13px 10px;text-align:center}
+.kpi b{display:block;font-size:24px;line-height:1.1}.kpi span{font-size:11px;color:var(--mut)}
+.charts{display:grid;grid-template-columns:1.1fr 1fr;gap:14px;margin-top:14px}
+@media(max-width:860px){.charts{grid-template-columns:1fr}}
+.chart{background:var(--card2);border:1px solid var(--line);border-radius:13px;padding:12px 14px}
+.chart h3{margin:0 0 6px;font-size:13px;color:var(--mut);font-weight:600}
+.ch{width:100%;height:230px}
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+td,th{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.inc{border:1px solid var(--line);border-left-width:5px;border-radius:12px;padding:12px 15px;margin:10px 0;background:#111b2a}
+.inc h3{margin:0;font-size:15px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;gap:8px}
+.pill{font-size:11px;padding:3px 10px;border-radius:12px;font-weight:700;white-space:nowrap}
+.meta{color:var(--mut);font-size:12.5px;margin:7px 0}
+.det{display:none;margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}.det.open{display:block}
+.mitre{background:#0b1322;border-radius:9px;padding:9px 12px;margin:7px 0;font-size:13px}.mitre b{color:var(--teal)}
 ul{margin:6px 0 2px 18px}li{margin:3px 0;font-size:13px}
-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
-td,th{text-align:left;padding:5px 7px;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--mut)}
+.tag{font-size:11px;color:var(--mut);background:#0b1322;border:1px solid var(--line);border-radius:7px;padding:2px 8px;margin-right:5px;display:inline-block}
 .msg{color:var(--mut);font-size:13px}.err{color:#ff8a95}
-.tag{font-size:11px;color:var(--mut);background:#0c1322;border:1px solid var(--line);
-border-radius:7px;padding:2px 8px;margin-right:5px;display:inline-block}
-code{background:#0c1322;padding:1px 6px;border-radius:5px;font-size:12.5px}
+.spin{display:inline-block;width:15px;height:15px;border:2px solid #ffffff55;border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-3px;margin-right:7px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.hide{display:none}
+/* animación del viaje de paquetes */
+.flow{animation:dash 1.1s linear infinite}@keyframes dash{to{stroke-dashoffset:-32}}
+.atk{animation:dash2 .7s linear infinite}@keyframes dash2{to{stroke-dashoffset:-20}}
+.pulse{animation:pl 1.5s ease-in-out infinite}@keyframes pl{0%,100%{opacity:.55}50%{opacity:1}}
+.tunnel-wrap{background:linear-gradient(180deg,#0f1a2c,#0c1420);border:1px solid var(--line);border-radius:13px;padding:8px 6px}
 </style></head><body>
 <header>
-  <div class=logo>C4</div>
-  <div><b>Cyber4 · VPN / IPsec</b><div class=sub>Análisis de intrusiones sobre tus túneles IPsec (Mikrotik)</div></div>
-  <a class=volver href="/">← Volver al dashboard web</a>
+  <a class=brand href="/">
+    <svg width=38 height=38 viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs><linearGradient id="g1" x1=0 y1=0 x2=1 y2=1>
+        <stop offset=0 stop-color="#ff5d6c"/><stop offset=1 stop-color="#1aa89a"/></linearGradient></defs>
+      <path d="M24 3l17 6.2v11.4C41 31 34 40 24 44 14 40 7 31 7 20.6V9.2L24 3z"
+        fill="#0f1826" stroke="url(#g1)" stroke-width="2.6"/>
+      <path d="M14 25.5h4.3l2.7-7.6L25.4 32l2.9-8.1 2 1.6H34" stroke="url(#g1)"
+        stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <span><b>Cyber4</b><span class=sub>VPN · IPsec Threat Monitor</span></span>
+  </a>
+  <nav class=nav>
+    <a href="/">🏠 Inicio</a>
+    <a href="/">Dashboard web</a>
+  </nav>
 </header>
-<div class=wrap>
 
-  <div class=card>
+<div class=wrap>
+  <div class=tabs>
+    <div class="tab on" id=tabReal onclick="modo('real')">🔌 Monitoreo real</div>
+    <div class="tab" id=tabDemo onclick="modo('demo')">▶ Demostración</div>
+  </div>
+
+  <!-- MODO REAL -->
+  <div class=card id=panelReal>
     <h2>Conectar a tu Mikrotik</h2>
-    <p class=hint>Escribe las credenciales de tu router. Cyber4 se conecta por SSH, trae los
-      logs de IPsec y los analiza. Nada se guarda en el repositorio; solo en este equipo si marcas "recordar".</p>
-    <div class=grid>
+    <p class=hint>Cyber4 se conecta por SSH a tu router, trae los logs de IPsec y los analiza.
+      Las credenciales no se suben al repositorio; solo se guardan en este equipo si marcas "recordar".</p>
+    <div class=grid2>
       <div><label>Host / IP del router</label><input id=host placeholder="192.168.88.1"></div>
       <div><label>Puerto SSH</label><input id=puerto placeholder="22" value="22"></div>
       <div><label>Usuario</label><input id=usuario placeholder="admin" autocomplete=off></div>
@@ -234,11 +340,20 @@ code{background:#0c1322;padding:1px 6px;border-radius:5px;font-size:12.5px}
     <div class=row>
       <button id=btnGo onclick="conectar()">🔌 Conectar y analizar</button>
       <label class=chk><input type=checkbox id=recordar> Recordar en este equipo</label>
-      <span style="margin-left:auto"></span>
-      <select id=ejemplo></select>
-      <button class=sec onclick="demo()">▶ Probar con ejemplo</button>
     </div>
-    <p id=msg class=msg style="margin-top:12px"></p>
+    <p id=msgReal class=msg style="margin-top:12px"></p>
+  </div>
+
+  <!-- MODO DEMO -->
+  <div class="card hide" id=panelDemo>
+    <h2>Demostración</h2>
+    <p class=hint>Prueba el análisis con escenarios de log IPsec sintéticos, sin router.
+      Útil para exponer o para ver cómo se ve un ataque.</p>
+    <div class=row style="margin-top:4px">
+      <select id=ejemplo style="max-width:320px"></select>
+      <button onclick="demo()">▶ Analizar escenario</button>
+    </div>
+    <p id=msgDemo class=msg style="margin-top:12px"></p>
   </div>
 
   <div id=resultado></div>
@@ -246,46 +361,73 @@ code{background:#0c1322;padding:1px 6px;border-radius:5px;font-size:12.5px}
 
 <script>
 const CRED = /*CRED*/;
+let charts = [];
+function q(s){return document.querySelector(s)}
+function esc(s){return (s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+const SEVCOL={'Crítica':'#ff5d6c','Alta':'#ffb02e','Media':'#4da3ff','Baja':'#8c9bb8'};
+const CATCOL={'escaneo_vpn':'#4da3ff','auth_fallida':'#ffb02e','peer_no_autorizado':'#b98bff',
+  'exploit_malformado':'#ff5d6c','negociacion_fallida':'#38c7b8','normal':'#2b3850'};
+
 (function(){ if(CRED.host)q('#host').value=CRED.host;
   if(CRED.usuario)q('#usuario').value=CRED.usuario;
   if(CRED.puerto)q('#puerto').value=CRED.puerto;
   if(CRED.recordar)q('#recordar').checked=true; })();
-function q(s){return document.querySelector(s)}
-function esc(s){return (s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-const SEVCOL={'Crítica':'#ff5d6c','Alta':'#ffb02e','Media':'#4da3ff','Baja':'#8c9bb8'};
 
 fetch('/api/ipsec/ejemplos').then(r=>r.json()).then(list=>{
-  const s=q('#ejemplo'); s.innerHTML=list.map(f=>`<option value="${f}">${f.replace('.log','')}</option>`).join('');
+  q('#ejemplo').innerHTML=list.map(f=>`<option value="${f}">${f.replace('.log','').replace(/_/g,' ')}</option>`).join('');
 });
 
-function setMsg(t,err){q('#msg').innerHTML=t; q('#msg').className=err?'err':'msg';}
+function modo(m){
+  const real=m==='real';
+  q('#tabReal').classList.toggle('on',real); q('#tabDemo').classList.toggle('on',!real);
+  q('#panelReal').classList.toggle('hide',!real); q('#panelDemo').classList.toggle('hide',real);
+  q('#resultado').innerHTML=''; disposeCharts();
+}
+function setMsg(el,t,err){q(el).innerHTML=t; q(el).className=err?'err':'msg';}
+function disposeCharts(){charts.forEach(c=>{try{c.dispose()}catch(e){}}); charts=[];}
 
 async function conectar(){
   const host=q('#host').value.trim(), usuario=q('#usuario').value.trim();
-  if(!host||!usuario){setMsg('Faltan host y usuario.',true);return;}
-  q('#btnGo').disabled=true; setMsg('Conectando por SSH y trayendo los logs de IPsec…');
+  if(!host||!usuario){setMsg('#msgReal','Faltan host y usuario.',true);return;}
+  q('#btnGo').disabled=true; setMsg('#msgReal','<span class=spin></span>Conectando por SSH y trayendo los logs de IPsec…');
   try{
     const r=await fetch('/api/ipsec/pull',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({host,usuario,password:q('#password').value,
-        puerto:q('#puerto').value||22,recordar:q('#recordar').checked})});
-    const d=await r.json(); pintar(d);
-  }catch(e){setMsg('Error de red: '+e,true);}
+      body:JSON.stringify({host,usuario,password:q('#password').value,puerto:q('#puerto').value||22,recordar:q('#recordar').checked})});
+    const d=await r.json();
+    if(d.error){setMsg('#msgReal','⚠ '+esc(d.error),true);} else {setMsg('#msgReal','Fuente: '+esc(d.fuente));}
+    pintar(d);
+  }catch(e){setMsg('#msgReal','Error de red: '+e,true);}
   q('#btnGo').disabled=false;
 }
 async function demo(){
-  setMsg('Analizando log de ejemplo…');
-  const f=q('#ejemplo').value;
-  const r=await fetch('/api/ipsec/demo?f='+encodeURIComponent(f));
-  pintar(await r.json());
+  setMsg('#msgDemo','<span class=spin></span>Analizando escenario…');
+  const r=await fetch('/api/ipsec/demo?f='+encodeURIComponent(q('#ejemplo').value));
+  const d=await r.json(); setMsg('#msgDemo','Fuente: '+esc(d.fuente||'')); pintar(d);
 }
+
+function gaugeOpt(v){return{series:[{type:'gauge',min:0,max:100,radius:'96%',center:['50%','58%'],
+  progress:{show:true,width:12,itemStyle:{color:v>=70?'#35d08a':v>=40?'#ffb02e':'#ff5d6c'}},
+  axisLine:{lineStyle:{width:12,color:[[1,'#1c2840']]}},axisTick:{show:false},splitLine:{show:false},
+  axisLabel:{show:false},pointer:{width:4,itemStyle:{color:'#cfe'}},
+  anchor:{show:true,size:10,itemStyle:{color:'#cfe'}},
+  detail:{valueAnimation:true,fontSize:30,color:'#e9eff8',offsetCenter:[0,'32%'],formatter:'{value}'},
+  title:{show:false},data:[{value:v}]}]};}
+
 function pintar(d){
-  if(d.error){setMsg('⚠ '+esc(d.error),true); q('#resultado').innerHTML=''; return;}
-  setMsg('Fuente: '+esc(d.fuente));
-  const s=d.stats, ctx=d.contexto||{};
-  const ips=d.incidentes.map(i=>i.ip);
+  disposeCharts();
+  if(d.error){q('#resultado').innerHTML=''; return;}
+  const s=d.stats, ctx=d.contexto||{}, ips=d.incidentes.map(i=>i.ip);
+  // peers
+  const peersRows=(d.peers||[]).map(p=>`<tr><td>🔐 ${esc(p.remote)}</td>
+    <td><span class=dot style="background:${p.state==='established'?'#35d08a':'#ffb02e'}"></span>${esc(p.state)}</td>
+    <td>${esc(p.uptime)}</td><td>${esc(p.side||'—')}</td></tr>`).join('');
+  const peersCard=(d.peers&&d.peers.length)?`<div class=card><h2>Túneles IPsec activos (${d.peers.length})</h2>
+    <table><tr><th>Peer remoto</th><th>Estado</th><th>Uptime</th><th>Rol</th></tr>${peersRows}</table></div>`:'';
+  // mitre
   let mitre='';
   for(const [c,v] of Object.entries(d.mitre||{}))
     mitre+=`<div class=mitre><b>${esc(c)}</b> — ${esc(v[0])}<br><span class=msg>${esc(v[1])}</span></div>`;
+  // incidentes
   let incs=d.incidentes.map((i,idx)=>{
     const col=SEVCOL[i.severidad]||'#888';
     const recs=(i.recomendacion||[]).map(x=>`<li>${esc(x)}</li>`).join('');
@@ -299,26 +441,139 @@ function pintar(d){
       <div class=meta>${i.eventos} eventos · ${esc(i.tipos.join(', '))} · MITRE ${esc(i.mitre)} · confianza ${esc(i.confianza)} · puertos ${esc((i.puertos||[]).join(', ')||'—')}</div>
       <div class=det id=det${idx}>
         <b style="color:${col}">Recomendaciones de mitigación</b><ul>${recs}</ul>
-        <b style="color:${col}">Evidencia (muestras)</b>
-        <table><tr><th>Hora</th><th>Tipo</th><th>Mensaje del log</th></tr>${evid}</table>
+        <b style="color:${col}">Evidencia (muestras del log)</b>
+        <table><tr><th>Hora</th><th>Tipo</th><th>Mensaje</th></tr>${evid}</table>
       </div></div>`;
   }).join('');
   if(!d.incidentes.length) incs='<div class=card><b style="color:#35d08a">✓ Sin incidentes.</b> No se detectaron intrusiones IPsec en estos logs.</div>';
-  const reglas = ips.length? `<div class=row><button class=sec onclick="location.href='/api/ipsec/reglas?${ips.map(ip=>'ip='+encodeURIComponent(ip)).join('&')}'">⬇ Descargar reglas de bloqueo (RouterOS)</button></div>`:'';
+  const reglas = ips.length? `<button class=sec onclick="location.href='/api/ipsec/reglas?${ips.map(ip=>'ip='+encodeURIComponent(ip)).join('&')}'">⬇ Descargar reglas de bloqueo (RouterOS)</button>`:'';
+  const tunnelCard = buildTunnel(d);
+
   q('#resultado').innerHTML=`
     <div class=card>
-      <h2>Resultado — <span class=estado style="background:${d.estado_color}">${esc(d.estado)}</span></h2>
-      <p class=hint>Router: <b>${esc(ctx.identidad||'—')}</b> · peers activos: ${(ctx.peers_activos||[]).length}</p>
+      <div class=topline>
+        <h2 style="margin:0">Resultado</h2>
+        <span class=estado style="background:${d.estado_color}">${esc(d.estado)}</span>
+        <span class=msg>Router <b style="color:#e9eff8">${esc(ctx.identidad||'—')}</b> · ${ctx.n_peers||0} túneles activos</span>
+        <span style="margin-left:auto">${reglas}</span>
+      </div>
       <div class=kpis>
         <div class=kpi><b>${s.procesados}</b><span>Eventos IPsec</span></div>
-        <div class=kpi><b>${s.eventos_ataque}</b><span>Eventos de ataque</span></div>
+        <div class=kpi><b style="color:#ffb02e">${s.eventos_ataque}</b><span>Eventos de ataque</span></div>
         <div class=kpi><b>${s.incidentes}</b><span>Incidentes</span></div>
         <div class=kpi><b style="color:#ff5d6c">${s.criticos}</b><span>Críticos</span></div>
+        <div class=kpi><b>${ctx.n_peers||0}</b><span>Peers activos</span></div>
+        <div class=kpi><b>${d.tasa}%</b><span>Tasa de ataque</span></div>
       </div>
-      ${reglas}
+      <div class=charts>
+        <div class=chart><h3>Salud de la VPN</h3><div class=ch id=cSalud></div></div>
+        <div class=chart><h3>Actividad IPsec en el tiempo</h3><div class=ch id=cSerie></div></div>
+        <div class=chart><h3>Tipos de evento de ataque</h3><div class=ch id=cTipos></div></div>
+        <div class=chart><h3>Top IPs atacantes</h3><div class=ch id=cTop></div></div>
+      </div>
     </div>
+    ${tunnelCard}
+    ${peersCard}
     ${mitre?`<div class=card><h2>Técnicas MITRE ATT&CK detectadas</h2>${mitre}</div>`:''}
     ${incs}`;
+
+  dibujarCharts(d);
 }
+
+function buildTunnel(d){
+  const ctx=d.contexto||{};
+  const peer=(d.peers&&d.peers[0]&&d.peers[0].remote)||'Oficina / peer';
+  const router=ctx.identidad||'Mi Mikrotik';
+  const atks=(d.incidentes||[]).slice(0,3);
+  const ax=[430,520,610];
+  const attackers=atks.map((i,k)=>{
+    const x=ax[k]||430, y=270, col=SEVCOL[i.severidad]||'#ff5d6c';
+    return `<line x1="${x}" y1="${y-10}" x2="318" y2="166" stroke="${col}" stroke-width="1.6" class="atk" opacity=".85"/>
+      <g class="pulse"><polygon points="${x},${y-11} ${x+9},${y+6} ${x-9},${y+6}" fill="${col}22" stroke="${col}" stroke-width="1.5"/>
+      <text x="${x}" y="${y+20}" fill="${col}" font-size="10" text-anchor="middle">${esc(i.ip)}</text></g>`;
+  }).join('');
+  const drop=atks.length?`<g><circle cx="316" cy="150" r="13" fill="#ff5d6c22" stroke="#ff5d6c" stroke-width="1.5"/>
+      <text x="316" y="155" fill="#ff5d6c" font-size="13" text-anchor="middle">✕</text>
+      <text x="316" y="118" fill="#ff8a95" font-size="10" text-anchor="middle">DROP</text></g>`:'';
+  const enc=[0,0.33,0.66].map(t=>`<circle r="4.6" fill="#35d08a"><animateMotion dur="2.6s" begin="${(t*2.6).toFixed(2)}s" repeatCount="indefinite"><mpath xlink:href="#tun" href="#tun"/></animateMotion></circle>`).join('')
+    +[0.16,0.5,0.83].map(t=>`<circle r="4.6" fill="#39d6c7"><animateMotion dur="2.6s" begin="${(t*2.6).toFixed(2)}s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1" calcMode="linear"><mpath xlink:href="#tun" href="#tun"/></animateMotion></circle>`).join('');
+  return `<div class=card>
+   <h2>Viaje de los paquetes IPsec</h2>
+   <p class=hint>Cómo viajan tus datos: salen en claro de tu red, el Mikrotik los <b style="color:#35d08a">cifra</b> y los manda por un túnel seguro sobre internet hasta la oficina. Los intentos de intrusión chocan con el firewall y no entran al túnel.</p>
+   <div class=tunnel-wrap>
+   <svg viewBox="0 0 1000 300" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" style="width:100%;height:auto">
+     <defs><linearGradient id="tg" x1=0 y1=0 x2=1 y2=0><stop offset=0 stop-color="#1aa89a"/><stop offset=1 stop-color="#35d08a"/></linearGradient></defs>
+     <path id="tun" d="M254,150 C430,52 570,52 746,150" fill="none" stroke="url(#tg)" stroke-width="22" opacity=".16" stroke-linecap="round"/>
+     <path d="M254,150 C430,52 570,52 746,150" fill="none" stroke="url(#tg)" stroke-width="2" stroke-dasharray="7 9" class="flow"/>
+     <g><rect x="487" y="34" width="26" height="23" rx="5" fill="#0f1826" stroke="#35d08a" stroke-width="1.5"/>
+        <path d="M494,44 a6,6 0 0,1 12,0 v3" fill="none" stroke="#35d08a" stroke-width="1.6"/>
+        <rect x="496" y="44" width="8" height="8" rx="1.5" fill="#35d08a"/>
+        <text x="500" y="84" fill="#8ba0bd" font-size="11" text-anchor="middle">ESP cifrado</text></g>
+     <g><rect x="40" y="128" width="54" height="44" rx="8" fill="#13203a" stroke="#223049"/>
+        <text x="67" y="155" fill="#9fb3cf" font-size="11" text-anchor="middle">LAN</text>
+        <text x="67" y="190" fill="#8ba0bd" font-size="11" text-anchor="middle">Tu red</text></g>
+     <line x1="94" y1="150" x2="226" y2="150" stroke="#2a3a57" stroke-width="2"/>
+     <circle r="3.6" fill="#4da3ff"><animateMotion dur="1.6s" repeatCount="indefinite" path="M94,150 L226,150"/></circle>
+     <g><rect x="226" y="124" width="58" height="52" rx="9" fill="#15233d" stroke="url(#tg)" stroke-width="1.6"/>
+        <text x="255" y="155" font-size="16" text-anchor="middle">🛡️</text>
+        <text x="255" y="196" fill="#c7d4e6" font-size="10.5" text-anchor="middle">${esc(router)}</text></g>
+     ${drop}
+     <text x="500" y="150" fill="#44546f" font-size="12" text-anchor="middle">internet</text>
+     <ellipse cx="500" cy="150" rx="150" ry="8" fill="none" stroke="#1b2740" stroke-dasharray="3 7"/>
+     <g><rect x="716" y="124" width="58" height="52" rx="9" fill="#15233d" stroke="url(#tg)" stroke-width="1.6"/>
+        <text x="745" y="155" font-size="16" text-anchor="middle">🏢</text>
+        <text x="745" y="196" fill="#c7d4e6" font-size="10.5" text-anchor="middle">Oficina</text></g>
+     <line x1="774" y1="150" x2="906" y2="150" stroke="#2a3a57" stroke-width="2"/>
+     <circle r="3.6" fill="#4da3ff"><animateMotion dur="1.6s" begin=".5s" repeatCount="indefinite" path="M906,150 L774,150"/></circle>
+     <g><rect x="906" y="128" width="54" height="44" rx="8" fill="#13203a" stroke="#223049"/>
+        <text x="933" y="155" fill="#9fb3cf" font-size="11" text-anchor="middle">LAN</text>
+        <text x="933" y="190" fill="#8ba0bd" font-size="10" text-anchor="middle">${esc(peer)}</text></g>
+     ${enc}
+     ${attackers}
+   </svg></div>
+   <div class=row style="gap:18px;margin-top:8px">
+     <span class=msg><span class=dot style="background:#4da3ff"></span>Tráfico en claro (LAN)</span>
+     <span class=msg><span class=dot style="background:#35d08a"></span>Cifrado en el túnel (ESP)</span>
+     ${atks.length?'<span class=msg><span class=dot style="background:#ff5d6c"></span>Intento de intrusión bloqueado</span>':''}
+   </div>
+  </div>`;
+}
+
+function dibujarCharts(d){
+  if(typeof echarts==='undefined') return;
+  const mk=(id,opt)=>{const el=document.getElementById(id);if(!el)return;
+    const c=echarts.init(el,null,{renderer:'canvas'});c.setOption(opt);charts.push(c);};
+  const base={grid:{left:40,right:16,top:20,bottom:28},
+    textStyle:{color:'#8ba0bd'},tooltip:{trigger:'axis',backgroundColor:'#0e1726',borderColor:'#223049',textStyle:{color:'#e9eff8'}}};
+  // salud
+  mk('cSalud',gaugeOpt(d.salud));
+  // serie temporal
+  const se=d.agg.serie;
+  mk('cSerie',Object.assign({},base,{tooltip:{trigger:'axis',backgroundColor:'#0e1726',borderColor:'#223049',textStyle:{color:'#e9eff8'}},
+    legend:{data:['Normal','Ataque'],textStyle:{color:'#8ba0bd'},top:0,right:0},
+    xAxis:{type:'category',data:se.labels,axisLine:{lineStyle:{color:'#223049'}},axisLabel:{fontSize:9,interval:Math.ceil(se.labels.length/6)}},
+    yAxis:{type:'value',splitLine:{lineStyle:{color:'#1a2740'}}},
+    series:[
+      {name:'Normal',type:'line',smooth:true,symbol:'none',areaStyle:{color:'#1aa89a22'},lineStyle:{color:'#1aa89a',width:2},data:se.normal},
+      {name:'Ataque',type:'line',smooth:true,symbol:'none',areaStyle:{color:'#ff5d6c22'},lineStyle:{color:'#ff5d6c',width:2},data:se.ataque}]}));
+  // tipos (dona)
+  const cats=Object.entries(d.agg.categorias).filter(([k])=>k!=='normal');
+  mk('cTipos',{tooltip:{trigger:'item',backgroundColor:'#0e1726',borderColor:'#223049',textStyle:{color:'#e9eff8'}},
+    legend:{type:'scroll',bottom:0,textStyle:{color:'#8ba0bd',fontSize:11}},
+    series:[{type:'pie',radius:['45%','72%'],center:['50%','44%'],avoidLabelOverlap:true,
+      itemStyle:{borderColor:'#0f1826',borderWidth:2},label:{show:false},
+      data: cats.length? cats.map(([k,v])=>({name:k.replace(/_/g,' '),value:v,itemStyle:{color:CATCOL[k]||'#4da3ff'}}))
+                       : [{name:'sin ataques',value:1,itemStyle:{color:'#2b3850'}}]}]});
+  // top ips (barras horizontales)
+  const top=d.agg.top_ips;
+  mk('cTop',Object.assign({},base,{grid:{left:110,right:20,top:12,bottom:24},
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'},backgroundColor:'#0e1726',borderColor:'#223049',textStyle:{color:'#e9eff8'}},
+    xAxis:{type:'value',splitLine:{lineStyle:{color:'#1a2740'}}},
+    yAxis:{type:'category',data:top.map(t=>t[0]).reverse(),axisLabel:{fontSize:11,color:'#c7d4e6'},axisLine:{lineStyle:{color:'#223049'}}},
+    series:[{type:'bar',data:top.map(t=>t[1]).reverse(),barWidth:'55%',
+      itemStyle:{color:'#ff5d6c',borderRadius:[0,5,5,0]}}]}));
+  if(!top.length){const el=document.getElementById('cTop');if(el)el.innerHTML='<p class=msg style="text-align:center;margin-top:90px">Sin IPs atacantes 🎉</p>';}
+}
+window.addEventListener('resize',()=>charts.forEach(c=>{try{c.resize()}catch(e){}}));
 </script>
 </body></html>"""

@@ -110,7 +110,7 @@ def analizar_router(host, usuario, password, puerto=22, limite=1000):
     lineas, contexto = traer_logs_ipsec(host, usuario, password, puerto, limite)
     servidor = contexto.get("identidad") or host
     eventos, stats, incidentes = motor_ipsec.analizar(lineas, servidor=servidor)
-    return {"contexto": contexto, "stats": stats,
+    return {"contexto": contexto, "stats": stats, "eventos": eventos,
             "incidentes": incidentes, "lineas": lineas}
 
 

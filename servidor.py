@@ -67,7 +67,8 @@ def inyectar(data, live):
             <input type="file" name="log" accept=".log,.txt" style="display:none" onchange="this.form.submit()"></label>
         </form>
       </div>
-      <select class="segsel" onchange="if(this.value)location.href='/ejemplo?f='+encodeURIComponent(this.value)">{opts}</select>"""
+      <select class="segsel" onchange="if(this.value)location.href='/ejemplo?f='+encodeURIComponent(this.value)">{opts}</select>
+      <a class="segbtn" href="/ipsec" title="Análisis de intrusiones IPsec/VPN (Mikrotik)" style="margin-left:8px">🔐 VPN / IPsec</a>"""
     payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     html = gen.PLANTILLA.replace("/*DATA*/", payload)
     html = html.replace("<!--UPLOAD-->", upload).replace("/*LIVE*/", "true" if live else "false")
