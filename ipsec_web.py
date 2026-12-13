@@ -390,7 +390,9 @@ ul{margin:6px 0 2px 18px}li{margin:3px 0;font-size:13px}
       <div><label>Puerto de escucha (UDP)</label><input id=sysPort value="5514" style="max-width:120px"></div>
       <button id=btnSysOn onclick="syslogOn()" style='display:inline-flex;align-items:center;gap:7px'><svg viewBox='0 0 24 24' width=14 height=14 fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d='M8 5v14l11-7z' fill='currentColor' stroke='none' /></svg>Iniciar receptor</button>
       <button id=btnSysOff onclick="syslogOff()" class=sec>Detener</button>
-      <button onclick="syslogDemo()" class=sec title="Inyecta eventos de ejemplo multivendor sin usar la red">Inyectar ejemplo</button>
+      <button onclick="syslogDemo()" class=sec title="Inyecta eventos de ejemplo multivendor sin usar la red">Inyectar ejemplo</button></div>
+    <div style="margin-top:10px;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+      <span id=sysEstado style="display:inline-flex;align-items:center;gap:7px;font-weight:700;font-size:13px;color:var(--mut)"><span id=sysDot style="width:9px;height:9px;border-radius:50%;background:#64748b"></span>Detenido</span>
       <span id=msgSyslog class=msg></span></div>
     <div id=sysFuentes style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"></div>
     <p class=hint style="margin-top:12px"><b>Cómo configurar el envío</b> (reemplaza &lt;IP&gt; por la IP de este equipo):</p>
@@ -463,21 +465,28 @@ function modo(m){
   if(m!=='syslog'&&sysTimer){clearInterval(sysTimer);sysTimer=null;}
 }
 /* ---- Syslog push ---- */
+function sysDot(on){const d=q('#sysDot'),e=q('#sysEstado'),b=q('#btnSysOn');
+  if(d)d.style.background=on?'#2ddf9b':'#64748b';
+  if(d&&on)d.style.boxShadow='0 0 0 4px rgba(45,223,155,.18)';else if(d)d.style.boxShadow='none';
+  if(e){e.childNodes[1]&&(e.childNodes[1].nodeValue=on?'Escuchando UDP 5514':'Detenido');e.style.color=on?'#2ddf9b':'var(--mut)';}
+  if(b){b.classList.toggle('on',on);b.textContent=on?'● Escuchando':'▶ Iniciar receptor';}}
 async function syslogOn(){const puerto=q('#sysPort').value||5514;
   setMsg('#msgSyslog','<span class=spin></span>Arrancando receptor…');
-  const r=await fetch('/api/ipsec/syslog/iniciar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({puerto})});
-  const d=await r.json();
-  if(!d.ok){setMsg('#msgSyslog','No se pudo abrir el puerto '+puerto+': '+esc(d.error||''),true);return;}
-  setMsg('#msgSyslog','Receptor escuchando en UDP '+d.puerto+' · esperando logs del router…');
-  if(sysTimer)clearInterval(sysTimer);sysTimer=setInterval(syslogPoll,2500);syslogPoll();}
+  try{const r=await fetch('/api/ipsec/syslog/iniciar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({puerto})});
+    const d=await r.json();
+    if(!d.ok){sysDot(false);setMsg('#msgSyslog','No se pudo abrir el puerto '+puerto+': '+esc(d.error||''),true);return;}
+    sysDot(true);setMsg('#msgSyslog','Receptor activo. Ahora envía logs o corre el script de ataque.');
+    if(sysTimer)clearInterval(sysTimer);sysTimer=setInterval(syslogPoll,2500);syslogPoll();
+  }catch(e){sysDot(false);setMsg('#msgSyslog','Error de red al iniciar: '+e,true);}}
 async function syslogOff(){if(sysTimer){clearInterval(sysTimer);sysTimer=null;}
-  await fetch('/api/ipsec/syslog/detener',{method:'POST'});setMsg('#msgSyslog','Receptor detenido.');}
+  await fetch('/api/ipsec/syslog/detener',{method:'POST'});sysDot(false);setMsg('#msgSyslog','Receptor detenido.');}
 async function syslogDemo(){await fetch('/api/ipsec/syslog/demo',{method:'POST'});
   if(!sysTimer){sysTimer=setInterval(syslogPoll,2500);}syslogPoll();}
 const VNOM={fortigate:'FortiGate',mikrotik:'Mikrotik',aruba:'Aruba CX',esxi:'VMware ESXi',cisco:'Cisco',paloalto:'Palo Alto',pfsense:'pfSense',windows:'Windows',strongswan:'strongSwan',generico:'Genérico'};
 async function syslogPoll(){const v=q('#sysVendor')?q('#sysVendor').value:'auto';
   const r=await fetch('/api/ipsec/syslog/estado?vendor='+encodeURIComponent(v));const d=await r.json();
-  const st=d.receptor||{};setMsg('#msgSyslog','UDP '+(st.puerto||'—')+' · recibidas '+(st.recibidas||0)+' · en buffer '+(st.en_buffer||0));
+  const st=d.receptor||{};if(st.activo!==undefined)sysDot(!!st.activo);
+  setMsg('#msgSyslog','recibidas '+(st.recibidas||0)+' · en buffer '+(st.en_buffer||0));
   const fb=q('#sysFuentes');
   if(fb){const ent=Object.entries(d.vendores||{});
     fb.innerHTML=ent.length?'<b style="font-size:12px;color:var(--mut);align-self:center">Fuentes detectadas:</b> '+ent.sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<span style="background:rgba(79,217,255,.14);color:var(--teal);font-weight:700;font-size:12px;border-radius:7px;padding:4px 10px">${esc(VNOM[k]||k)} · ${n} ev</span>`).join(' '):'';}
