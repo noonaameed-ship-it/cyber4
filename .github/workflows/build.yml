@@ -39,13 +39,13 @@ jobs:
       - name: Instalar dependencias
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements-app.txt
           pip install pyinstaller pywebview
 
       - name: Compilar la app
         run: >
           pyinstaller --noconfirm --windowed --name Cyber4
-          --collect-all sklearn --collect-all scipy --collect-all pandas
+          --collect-all pandas
           --collect-all paramiko --collect-all webview
           --hidden-import generar_dataset --hidden-import generar_ejemplos_ipsec
           --hidden-import webhook --hidden-import nube --hidden-import colectores

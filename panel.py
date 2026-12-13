@@ -1039,7 +1039,7 @@ footer .sp{margin-left:auto}
     </div>
   </section>
 
-  <div class=trust>Construido sobre estándares reales: <b>OWASP Top 10</b> · <b>MITRE ATT&CK</b> · <b>Apache ECharts</b> · <b>scikit-learn</b> · <b>Mikrotik / RouterOS</b></div>
+  <div class=trust>Construido sobre estándares reales: <b>OWASP Top 10</b> · <b>MITRE ATT&CK</b> · <b>Apache ECharts</b> · <b>Multivendor (syslog/API)</b> · <b>Mikrotik / FortiGate</b></div>
 
   <section class=sec id=features>
     <div class=eyebrow>La plataforma</div>
@@ -1047,7 +1047,7 @@ footer .sp{margin-left:auto}
     <p class=lead>Del log crudo a la respuesta: detección explicable, inteligencia artificial de apoyo y acciones de mitigación — con un panel que se entiende de un vistazo.</p>
     <div class=fg>
       <div class=fc><div class=ic><svg viewBox="0 0 24 24"><circle cx=11 cy=11 r=7 /><path d="M21 21l-4-4" /></svg></div><h3>Detección OWASP</h3><p>Reglas de firma para SQLi, XSS, escaneo, rutas sensibles, RCE y SSRF, con la evidencia de cada alerta.</p></div>
-      <div class=fc><div class=ic><svg viewBox="0 0 24 24"><circle cx=12 cy=12 r=3 /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" /></svg></div><h3>IA de anomalías</h3><p>Isolation Forest (scikit-learn) marca IPs con comportamiento anómalo y confirma lo detectado por reglas.</p></div>
+      <div class=fc><div class=ic><svg viewBox="0 0 24 24"><circle cx=12 cy=12 r=3 /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" /></svg></div><h3>IA de anomalías</h3><p>z-score robusto (mediana/MAD) marca IPs con comportamiento anómalo y confirma lo detectado por reglas — sin dependencias pesadas.</p></div>
       <div class=fc><div class=ic><svg viewBox="0 0 24 24"><circle cx=12 cy=12 r=9 /><path d="M3 12h18" /><path d="M12 3c2.6 2.4 4 5.6 4 9s-1.4 6.6-4 9" /></svg></div><h3>Mapa mundial</h3><p>Geolocaliza el origen de cada ataque y lo dibuja viajando hacia tus servidores, en vivo.</p></div>
       <div class=fc><div class=ic><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /><path d="M9 12l2 2 4-4" /></svg></div><h3>Mitigación</h3><p>Bloquea la IP con un clic y genera reglas listas para iptables, Nginx y fail2ban.</p></div>
       <div class=fc><div class=ic><svg viewBox="0 0 24 24"><path d="M4 4h16v12H5.2L4 17.5z" /></svg></div><h3>Alertas por correo</h3><p>Aviso automático por SMTP ante incidentes críticos, con deduplicación.</p></div>
