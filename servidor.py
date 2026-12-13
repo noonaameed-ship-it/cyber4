@@ -210,6 +210,24 @@ def api_syslog_detener():
     return jsonify({"ok": True, **colectores.SYSLOG.detener()})
 
 
+@app.route("/api/ipsec/syslog/demo", methods=["POST"])
+def api_syslog_demo():
+    import colectores
+    from datetime import datetime
+    h = datetime.now().strftime("%H:%M:%S")
+    muestras = [
+        f'date=2026-12-13 time={h} devname="FGT-OFI" type="event" subtype="vpn" level="error" logdesc="IPsec phase 1 error" msg="no SA proposal chosen" action="negotiate" remip=203.0.113.9 status="failure"',
+        f'date=2026-12-13 time={h} devname="FGT-OFI" type="event" subtype="vpn" level="error" msg="invalid payload malformed" action="negotiate" remip=45.141.84.12 status="failure"',
+        f'<38>Dec 13 {h} ARUBA-CX-1 sshd: Failed password for admin from 203.0.113.9 port 50001',
+        f'<38>Dec 13 {h} esxi01 sshd[1201]: Failed password for root from 45.141.84.12',
+        f'<28>Dec 13 {h} MK-SIE ipsec,error phase1 negotiation failed 193.142.58.21[500]',
+        f'1,2026/12/13 {h},001801,THREAT,vulnerability,10,,,,45.141.84.12,10.0.0.5,,deny,brute-force attempt',
+        f'<38>Dec 13 {h} WIN-DC01 Microsoft-Windows-Security-Auditing: EventID=4625 An account failed to log on. Source Network Address: 193.142.58.21',
+    ] * 3
+    n = colectores.SYSLOG.inyectar(muestras)
+    return jsonify({"ok": True, "inyectadas": n})
+
+
 @app.route("/api/ipsec/syslog/estado")
 def api_syslog_estado():
     import colectores, ipsec_web

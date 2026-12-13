@@ -103,6 +103,14 @@ class ReceptorSyslog:
     def lineas(self):
         return list(self.buffer)
 
+    def inyectar(self, lineas):
+        """Mete líneas directamente al buffer (prueba sin red/firewall)."""
+        for raw in lineas:
+            if raw and raw.strip():
+                self.buffer.append(self._normalizar(raw))
+                self.recibidas += 1
+        return len(lineas)
+
     def analizar(self, servidor="syslog", vendor="auto"):
         import vendors
         lns = self.lineas()
