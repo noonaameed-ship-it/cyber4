@@ -183,6 +183,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
   <div class=grp>Sistema</div>
   <a class=item data-s=consola onclick="go('consola')"><span class=ic><svg viewBox="0 0 24 24"><rect x=3 y=4 width=18 height=16 rx=2.4 /><path d="M7 9l3 3-3 3M13 15h4" /></svg></span>Consola en vivo</a>
   <a class=item data-s=pipe onclick="go('pipe')"><span class=ic><svg viewBox="0 0 24 24"><circle cx=6 cy=6 r=2.4 /><circle cx=6 cy=18 r=2.4 /><circle cx=18 cy=12 r=2.4 /><path d="M6 8.4v7.2M8.2 7.2l7.6 3.6M8.2 16.8l7.6-3.6" /></svg></span>Cómo funciona</a>
+  <a class=item data-s=historial onclick="go('historial')"><span class=ic><svg viewBox="0 0 24 24"><ellipse cx=12 cy=6 rx=8 ry=3 /><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" /></svg></span>Historial</a>
   <div class=foot>
     <a class=item href="/clasico"><span class=ic><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10" /></svg></span>Dashboard clásico</a>
   </div>
@@ -232,6 +233,14 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
     <section class=sec id=s_vpn><iframe id=vpnFrame src="about:blank"></iframe></section>
     <section class=sec id=s_mitre><div class=card><h3>MITRE ATT&CK · técnicas observadas</h3><div class=mitreG id=mitreBox></div></div></section>
     <section class=sec id=s_consola><div class=card><h3>Consola en vivo · peticiones entrantes (tail -f)</h3><div class=console id=consoleBox></div></div></section>
+    <section class=sec id=s_historial>
+      <div class=card><h3>Historial de incidentes <span id=histDest class=tag style=margin-left:8px>—</span></h3>
+        <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">
+          <button onclick="histSave()" style="background:var(--acc);color:#04121a;border:0;border-radius:9px;padding:9px 16px;font-weight:700;font-size:13px;cursor:pointer">💾 Guardar snapshot actual</button>
+          <span id=histMsg style="color:var(--mut);font-size:12px"></span></div>
+        <table class=tbl><thead><tr><th>Fecha</th><th>Origen</th><th>Severidad</th><th>Eventos</th><th>Técnica</th><th>Fuente</th></tr></thead><tbody id=histBody></tbody></table>
+      </div>
+    </section>
     <section class=sec id=s_pipe>
       <div class=card><h3>Cómo funciona Cyber4 · del log a la respuesta</h3>
         <div class=pipe>
@@ -247,7 +256,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
 <script>
 let D=null,C={},mapReady=false,vpnLoaded=false,cur='resumen';
 let prev={proc:0,atk:0,inc:0,crit:0},epsN=[],epsA=[],hist={pet:[],atk:[],inc:[]},lastKeys=new Set();
-const TITLES={resumen:'Resumen',mapa:'Mapa de amenazas',web:'Tráfico web',vpn:'VPN / IPsec',pipe:'Cómo funciona',consola:'Consola en vivo',mitre:'MITRE ATT&CK'};
+const TITLES={resumen:'Resumen',mapa:'Mapa de amenazas',web:'Tráfico web',vpn:'VPN / IPsec',pipe:'Cómo funciona',consola:'Consola en vivo',mitre:'MITRE ATT&CK',historial:'Historial'};
 const SEV={'Crítica':'#ff5d6e','Alta':'#ffb340','Media':'#5b9bff','Baja':'#7c8798'};
 const FLAG={'Rusia':'🇷🇺','Ucrania':'🇺🇦','Alemania':'🇩🇪','Países Bajos':'🇳🇱','India':'🇮🇳','Brasil':'🇧🇷','Rumanía':'🇷🇴','Vietnam':'🇻🇳','Estados Unidos':'🇺🇸','China':'🇨🇳','Reino Unido':'🇬🇧','Francia':'🇫🇷','Nigeria':'🇳🇬','Corea del Sur':'🇰🇷','Irán':'🇮🇷','Turquía':'🇹🇷','México':'🇲🇽','Indonesia':'🇮🇩','Canadá':'🇨🇦','Sudáfrica':'🇿🇦','Perú':'🇵🇪'};
 const ce=id=>document.getElementById(id);
@@ -261,7 +270,11 @@ function go(s){cur=s;
   ce('s_'+s).classList.add('on'); ce('secTitle').textContent=TITLES[s];
   if(s==='vpn'&&!vpnLoaded){ce('vpnFrame').src='/ipsec?embed=1';vpnLoaded=true;}
   if(s==='mapa')setTimeout(initMapa,30);
+  if(s==='historial')histLoad();
   render(); setTimeout(()=>Object.values(C).forEach(c=>{try{c.resize()}catch(e){}}),60);}
+function histSave(){ce('histMsg').textContent='Guardando…';fetch('/api/guardar').then(r=>r.json()).then(d=>{ce('histMsg').textContent='Guardado en '+d.destino+' ('+d.guardados+' incidentes)';histLoad();}).catch(e=>ce('histMsg').textContent='Error: '+e);}
+function histLoad(){fetch('/api/historial').then(r=>r.json()).then(d=>{ce('histDest').textContent='destino: '+d.destino;
+  ce('histBody').innerHTML=(d.items||[]).map(x=>{const col=SEV[x.severidad]||'#888';return `<tr><td style=color:var(--mut)>${esc((x.ts||'').replace('T',' ').slice(0,19))}</td><td class=mono>${esc(x.ip)}</td><td><span class=pill style="background:${col}22;color:${col}">${esc(x.severidad)}</span></td><td class=mono>${esc(x.eventos)}</td><td>${esc(x.tipos||'')} <span class=tag>${esc(x.mitre)}</span></td><td>${esc(x.fuente)}</td></tr>`;}).join('')||'<tr><td colspan=6 style="color:var(--mut);padding:14px">Sin registros todavía. Pulsa "Guardar snapshot actual".</td></tr>';}).catch(e=>{});}
 
 function animNum(el,to){const from=+(el.dataset.v||0);if(from===to){el.textContent=to;return;}
   el.dataset.v=to;const t0=performance.now();

@@ -19,6 +19,7 @@ import pandas as pd
 from motor_vivo import MotorVivo
 import ipsec_web   # módulo VPN / IPsec (Mikrotik)
 import panel       # app unificada (SOC)
+import nube        # persistencia de incidentes (Supabase o local)
 
 app = Flask(__name__)
 ESTADO = {"modo": "vivo", "log": None}
@@ -150,6 +151,18 @@ def api_test_alerta():
     estado = alertas.enviar_alerta({"ip": "203.0.113.200", "severidad": "Crítica",
         "eventos": 40, "tipos": ["Prueba de alerta"], "mitre": "T1110"})
     return jsonify(estado)
+
+
+@app.route("/api/guardar")
+def api_guardar():
+    """Guarda los incidentes actuales en el historial (Supabase o local)."""
+    inc = VIVO.snapshot().get("incidentes", [])
+    return jsonify(nube.guardar_incidentes(inc, fuente="web"))
+
+
+@app.route("/api/historial")
+def api_historial():
+    return jsonify({"destino": nube.destino(), "items": nube.historial(50)})
 
 
 @app.route("/upload", methods=["POST"])
