@@ -18,6 +18,7 @@ import mitigacion, alertas, reporte, motor
 import pandas as pd
 from motor_vivo import MotorVivo
 import ipsec_web   # módulo VPN / IPsec (Mikrotik)
+import panel       # app unificada (SOC)
 
 app = Flask(__name__)
 ESTADO = {"modo": "vivo", "log": None}
@@ -25,6 +26,7 @@ PUERTO = int(os.environ.get("CYBER4_PORT", "8000"))
 VIVO = MotorVivo()
 
 ipsec_web.registrar(app)   # añade /ipsec y /api/ipsec/*
+panel.registrar(app, VIVO) # añade / (app unificada), /world.json y /api/panel
 
 
 def _revisar_alertas(data):
@@ -75,8 +77,9 @@ def inyectar(data, live):
     return html
 
 
-@app.route("/")
+@app.route("/clasico")
 def index():
+    """Dashboard web clásico (el original). La portada ahora es la app unificada."""
     if ESTADO["modo"] == "vivo":
         return Response(inyectar(VIVO.snapshot(), True), mimetype="text/html")
     return Response(inyectar(gen.recolectar(ESTADO["log"]), False), mimetype="text/html")
@@ -197,7 +200,7 @@ if __name__ == "__main__":
     VIVO.iniciar()
     print("=" * 54)
     print(" 🛡️  Cyber4 · SOC en vivo")
-    print(f" Web   http://127.0.0.1:{PUERTO}")
+    print(f" App   http://127.0.0.1:{PUERTO}         (app unificada: mapa, web, VPN…)")
     print(f" VPN   http://127.0.0.1:{PUERTO}/ipsec   (análisis IPsec/Mikrotik)")
     print(" Monitoreo en tiempo real activo · Ctrl+C para detener")
     print("=" * 54)

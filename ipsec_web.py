@@ -167,10 +167,14 @@ def registrar(app):
     @app.route("/ipsec")
     def ipsec_pagina():
         cred = _cargar_cred()
-        return Response(_PAGINA.replace("/*CRED*/", json.dumps({
+        html = _PAGINA.replace("/*CRED*/", json.dumps({
             "host": cred.get("host", ""), "usuario": cred.get("usuario", ""),
             "puerto": cred.get("puerto", 22), "recordar": bool(cred),
-        })), mimetype="text/html")
+        }))
+        if request.args.get("embed"):   # embebido dentro de la app unificada
+            html = html.replace("</head>",
+                "<style>header{display:none!important}.wrap{margin:10px auto}</style></head>")
+        return Response(html, mimetype="text/html")
 
     @app.route("/api/ipsec/ejemplos")
     def ipsec_ejemplos():
