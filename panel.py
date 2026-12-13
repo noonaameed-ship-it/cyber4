@@ -372,28 +372,34 @@ function topo(w){
   const sig=JSON.stringify([act.map(a=>a.nombre+a.estado),atks.map(i=>i.ip+i.sev),bloq]);
   if(ce('topo').dataset.sig===sig)return; ce('topo').dataset.sig=sig;
   const col=e=>e==='Crítico'?'#ff5d6e':e==='Atención'?'#ffab38':'#34d399';
-  const Y=176;
+  const IC={globe:'<circle cx=12 cy=12 r=9 /><path d="M3 12h18" /><path d="M12 3c2.6 2.4 4 5.6 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.6-4-9s1.4-6.6 4-9z" />',
+    shield:'<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /><path d="M9 12l2 2 4-4" />',
+    server:'<rect x=3 y=4 width=18 height=7 rx=2 /><rect x=3 y=13 width=18 height=7 rx=2 /><path d="M6.5 7.5h0M6.5 16.5h0" stroke-width=2.4 />'};
+  const icon=(n,cx,cy,sc,c)=>`<g transform="translate(${(cx-12*sc).toFixed(1)} ${(cy-12*sc).toFixed(1)}) scale(${sc})" stroke="${c}" stroke-width=1.7 fill=none stroke-linecap=round stroke-linejoin=round>${IC[n]}</g>`;
+  const Y=172;
   const pk=(id,c,n,dur)=>{let o='';for(let k=0;k<n;k++)o+=`<circle r=4.5 fill="${c}" filter=url(#glow)><animateMotion dur=${dur}s begin=${(k*dur/n).toFixed(2)}s repeatCount=indefinite><mpath xlink:href=#${id} href=#${id} /></animateMotion></circle>`;return o;};
   const pkStop=(id,c,n,dur)=>{let o='';for(let k=0;k<n;k++)o+=`<circle r=4 fill="${c}" filter=url(#glow)><animateMotion dur=${dur}s begin=${(k*dur/n).toFixed(2)}s repeatCount=indefinite keyPoints="0;0.78" keyTimes="0;1" calcMode=linear><mpath xlink:href=#${id} href=#${id} /></animateMotion></circle>`;return o;};
-  const sy=i=>96+i*96;let paths='',nodes='',pkts='';
-  act.slice(0,4).forEach((a,i)=>{const c=col(a.estado),y=sy(i),id='ps'+i;
+  const sy=i=>92+i*94;let paths='',nodes='',pkts='';
+  act.slice(0,4).forEach((a,i)=>{const c=col(a.estado),y=sy(i),id='ps'+i,atkd=a.estado!=='OK';
     paths+=`<path id=${id} d="M612 ${Y} C694 ${Y} 712 ${y} 790 ${y}" stroke="${c}" stroke-width=1.4 fill=none opacity=.32 />`;
-    nodes+=`<g filter=url(#soft)><rect x=790 y=${y-26} width=188 height=52 rx=14 fill=var(--panel2) stroke="${c}" stroke-width=1.8 /><circle cx=812 cy=${y} r=4.5 fill="${c}" /><text x=830 y=${y+7} font-size=17>🖥</text><text x=858 y=${y+6} fill=var(--ink) font-size=14.5 font-weight=600>${esc(a.nombre)}</text></g>`;
+    nodes+=`<g filter=url(#soft)><rect x=790 y=${y-26} width=190 height=52 rx=14 fill=var(--panel2) stroke="${c}" stroke-width=1.8 /></g>
+      <circle cx=812 cy=${y} r=4.5 fill="${c}" />${atkd?`<circle cx=812 cy=${y} r=7 fill=none stroke="${c}" stroke-width=1.5><animate attributeName=r values="7;15" dur=1.6s repeatCount=indefinite /><animate attributeName=opacity values=".7;0" dur=1.6s repeatCount=indefinite /></circle>`:''}
+      ${icon('server',834,y,0.85,c)}<text x=856 y=${y+6} fill=var(--ink) font-size=14.5 font-weight=600>${esc(a.nombre)}</text>`;
     pkts+=pk(id,c,3,2.4);});
-  atks.forEach((it,k)=>{const c=SEV[it.sev]||'#ff5d6e',x=150+k*150,y=486,bl=bloq.includes(it.ip),id='pa'+k;
-    paths+=`<path id=${id} d="M${x} ${y-16} Q ${x} 340 340 206" stroke="${bl?'#55627a':c}" stroke-width=1.3 fill=none opacity=.32 stroke-dasharray="5 6" />`;
-    nodes+=`<g><polygon points="${x},${y-16} ${x+13},${y+9} ${x-13},${y+9}" fill="${c}22" stroke="${c}" stroke-width=1.7 /><text x=${x} y=${y+9} font-size=13 text-anchor=middle fill="${c}">!</text><text x=${x} y=${y+28} fill="${c}" font-size=12.5 text-anchor=middle>${esc(it.ip)}</text>${bl?`<text x=${x} y=${y-22} font-size=13 text-anchor=middle>🔒</text>`:''}</g>`;
+  atks.forEach((it,k)=>{const c=SEV[it.sev]||'#ff5d6e',x=150+k*150,y=476,bl=bloq.includes(it.ip),id='pa'+k;
+    paths+=`<path id=${id} d="M${x} ${y-16} Q ${x} 330 340 202" stroke="${bl?'#55627a':c}" stroke-width=1.3 fill=none opacity=.32 stroke-dasharray="5 6" />`;
+    nodes+=`<g><polygon points="${x},${y-16} ${x+13},${y+9} ${x-13},${y+9}" fill="${c}22" stroke="${c}" stroke-width=1.7 /><text x=${x} y=${y+7} font-size=14 font-weight=700 text-anchor=middle fill="${c}">!</text><text x=${x} y=${y+28} fill="${c}" font-size=12.5 text-anchor=middle>${esc(it.ip)}</text>${bl?`<text x=${x} y=${y-22} font-size=13 text-anchor=middle>🔒</text>`:''}</g>`;
     pkts+= bl? pkStop(id,c,2,1.8) : pk(id,c,3,1.8);});
   const defs=`<defs><filter id=glow x=-60% y=-60% width=220% height=220%><feGaussianBlur stdDeviation=2.6 result=b /><feMerge><feMergeNode in=b /><feMergeNode in=SourceGraphic /></feMerge></filter><filter id=soft x=-40% y=-40% width=180% height=180%><feDropShadow dx=0 dy=3 stdDeviation=6 flood-color=#000 flood-opacity=.5 /></filter><linearGradient id=fwg x1=0 y1=0 x2=1 y2=1><stop offset=0 stop-color=#12324a /><stop offset=1 stop-color=#0c1623 /></linearGradient></defs>`;
-  ce('topo').innerHTML=`<svg viewBox="0 0 1000 540" style=width:100%;height:auto>${defs}
+  ce('topo').innerHTML=`<svg viewBox="0 0 1000 520" style=width:100%;height:auto>${defs}
    <path id=pin d="M138 ${Y} H300" stroke=var(--line2) stroke-width=1.8 fill=none opacity=.55 /><path id=pfw d="M380 ${Y} H560" stroke=var(--line2) stroke-width=1.8 fill=none opacity=.55 />
    ${paths}
-   <circle cx=102 cy=${Y} r=22 fill=var(--panel2) stroke=var(--line2) stroke-width=1.4 /><text x=102 y=${Y+7} font-size=22 text-anchor=middle>🌐</text><text x=102 y=${Y+42} fill=var(--mut) font-size=13 text-anchor=middle>Internet</text>
-   <g filter=url(#soft)><rect x=302 y=${Y-33} width=78 height=66 rx=15 fill=url(#fwg) stroke=var(--acc) stroke-width=2.2 /></g><text x=341 y=${Y+8} font-size=26 text-anchor=middle>🛡</text><text x=341 y=${Y+54} fill=var(--mut) font-size=13 text-anchor=middle>Firewall</text>
+   <circle cx=102 cy=${Y} r=23 fill=var(--panel2) stroke=var(--line2) stroke-width=1.4 />${icon('globe',102,Y,1.35,'#5b9bff')}<text x=102 y=${Y+44} fill=var(--mut) font-size=13 text-anchor=middle>Internet</text>
+   <g filter=url(#soft)><rect x=302 y=${Y-33} width=78 height=66 rx=15 fill=url(#fwg) stroke=var(--acc) stroke-width=2.2 /></g>${icon('shield',341,Y,1.55,'#4fd9ff')}<text x=341 y=${Y+54} fill=var(--mut) font-size=13 text-anchor=middle>Firewall</text>
    <circle cx=600 cy=${Y} r=9 fill=var(--acc) filter=url(#glow) /><text x=600 y=${Y-20} fill=var(--mut) font-size=12 text-anchor=middle>switch</text>
    ${nodes}${pk('pin','#5b9bff',4,1.7)}${pk('pfw',CV('--acc'),4,1.7)}${pkts}
   </svg>
-  <div class=legend style="font-size:13px;gap:20px;margin-top:4px"><span><span class=dot style=background:#5b9bff></span>Tráfico entrante</span><span><span class=dot style=background:#34d399></span>Servidor sano</span><span><span class=dot style=background:#ff5d6e></span>Bajo ataque</span><span>🔒 IP bloqueada (cortada en el firewall)</span></div>`;}
+  <div class=legend style="font-size:13px;gap:20px;margin-top:4px"><span><span class=dot style=background:#5b9bff></span>Tráfico entrante</span><span><span class=dot style=background:#34d399></span>Servidor sano</span><span><span class=dot style=background:#ff5d6e></span>Bajo ataque</span><span>🔒 IP bloqueada</span></div>`;}
 function initMapa(){if(mapReady){updateMapa();return;}fetch('/world.json').then(r=>r.json()).then(wj=>{echarts.registerMap('world',wj);C.cMapa=echarts.init(ce('cMapa'));
    C.cMapa.setOption({backgroundColor:'transparent',geo:{map:'world',roam:true,zoom:1.2,center:[-30,20],silent:true,itemStyle:{areaColor:CV('--panel2'),borderColor:CV('--line2'),borderWidth:.6},emphasis:{disabled:true}},
     series:[{name:'arc',type:'lines',coordinateSystem:'geo',zlevel:2,effect:{show:true,period:5,trailLength:.6,symbol:'circle',symbolSize:3.4,color:CV('--ink')},lineStyle:{width:1,opacity:.5,curveness:.3},blendMode:'lighter',data:[]},

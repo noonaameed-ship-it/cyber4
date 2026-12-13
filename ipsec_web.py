@@ -124,10 +124,11 @@ def _estado(stats):
     return "NORMAL", "#35d08a"
 
 
-def _respuesta(fuente, contexto, stats, incidentes, eventos):
+def _respuesta(fuente, contexto, stats, incidentes, eventos, lineas=None):
     estado, color = _estado(stats)
     peers = _parse_peers((contexto or {}).get("peers_activos", []))
     proc = max(1, stats.get("procesados", 0))
+    log = [l for l in (lineas or []) if l and l.strip()][-500:]
     return {
         "fuente": fuente,
         "estado": estado, "estado_color": color,
@@ -140,6 +141,7 @@ def _respuesta(fuente, contexto, stats, incidentes, eventos):
         "agg": _agregados(eventos, incidentes),
         "mitre": _mitre_detectado(incidentes),
         "incidentes": incidentes,
+        "log": log,
     }
 
 
@@ -192,7 +194,7 @@ def registrar(app):
         ev, stats, inc = motor_ipsec.analizar(texto, servidor=f.replace(".log", ""))
         return jsonify(_respuesta(f"Ejemplo: {f}",
                                   {"identidad": f.replace('.log', ''), "peers_activos": []},
-                                  stats, inc, ev))
+                                  stats, inc, ev, texto.splitlines()))
 
     @app.route("/api/ipsec/pull", methods=["POST"])
     def ipsec_pull():
@@ -215,7 +217,8 @@ def registrar(app):
         except Exception as e:                               # noqa: BLE001
             return jsonify({"error": f"Error inesperado: {e}"}), 200
         return jsonify(_respuesta(f"Router {r['contexto'].get('identidad') or host}",
-                                  r["contexto"], r["stats"], r["incidentes"], r["eventos"]))
+                                  r["contexto"], r["stats"], r["incidentes"], r["eventos"],
+                                  r.get("lineas")))
 
     @app.route("/api/ipsec/reglas")
     def ipsec_reglas():
@@ -452,6 +455,15 @@ function pintar(d){
   if(!d.incidentes.length) incs='<div class=card><b style="color:#35d08a">✓ Sin incidentes.</b> No se detectaron intrusiones IPsec en estos logs.</div>';
   const reglas = ips.length? `<button class=sec onclick="location.href='/api/ipsec/reglas?${ips.map(ip=>'ip='+encodeURIComponent(ip)).join('&')}'">⬇ Descargar reglas de bloqueo (RouterOS)</button>`:'';
   const tunnelCard = buildTunnel(d);
+  const atkips=d.incidentes.map(i=>i.ip);
+  const loglines=d.log||[];
+  const logCard=loglines.length?`<div class=card>
+    <h2>Log analizado · ${loglines.length} líneas <span style="color:var(--mut);font-weight:400;font-size:12px">· datos reales recibidos del router</span></h2>
+    <div style="background:#05070c;border:1px solid var(--line);border-radius:12px;padding:12px 14px;max-height:340px;overflow:auto;font-family:'JetBrains Mono',ui-monospace,Menlo,monospace;font-size:12px;line-height:1.75">
+    ${loglines.map((l,n)=>{const atk=atkips.some(ip=>ip&&l.indexOf(ip)>=0)||/error|fail|malformed|denied|no proposal|unauthor/i.test(l);
+      return `<div style="white-space:nowrap;color:${atk?'#ff93a0':'#79b89f'}"><span style="color:#48607d">${String(n+1).padStart(4,' ')}</span>  ${esc(l)}</div>`;}).join('')}
+    </div>
+    <p class=hint style="margin-top:8px">En rojo, las líneas que dispararon una detección. Es el log tal cual se recibió — nada inventado.</p></div>`:'';
 
   q('#resultado').innerHTML=`
     <div class=card>
@@ -479,7 +491,8 @@ function pintar(d){
     ${tunnelCard}
     ${peersCard}
     ${mitre?`<div class=card><h2>Técnicas MITRE ATT&CK detectadas</h2>${mitre}</div>`:''}
-    ${incs}`;
+    ${incs}
+    ${logCard}`;
 
   dibujarCharts(d);
 }
@@ -514,11 +527,11 @@ function buildTunnel(d){
      <g><rect x="482" y="34" width="36" height="24" rx="6" fill="#0e1420" stroke="${EN}" stroke-width="1.4"/><path d="M491 44 a9 9 0 0 1 18 0 v3" fill=none stroke="${EN}" stroke-width="1.5"/><rect x="494" y="44" width="12" height="9" rx="2" fill="${EN}"/><text x="500" y="82" fill="var(--mut)" font-size="11" text-anchor="middle">ESP · IKEv2 · AES-256</text></g>
      <g><rect x="34" y="128" width="54" height="44" rx="9" fill="var(--card2)" stroke="var(--line)"/><text x="61" y="155" fill="#9fb3cf" font-size="11" text-anchor="middle">LAN</text><text x="61" y="190" fill="var(--mut)" font-size="11" text-anchor="middle">Tu red</text></g>
      <path id="l1" d="M88 150 H230" stroke="var(--line)" stroke-width="1.6" opacity=".5"/>
-     <g><rect x="230" y="122" width="62" height="56" rx="10" fill="var(--card2)" stroke="url(#tg)" stroke-width="1.7"/><text x="261" y="156" font-size="18" text-anchor="middle">🛡️</text><text x="261" y="198" fill="#c7d4e6" font-size="10.5" text-anchor="middle">${esc(router)}</text></g>
+     <g><rect x="230" y="122" width="62" height="56" rx="10" fill="var(--card2)" stroke="url(#tg)" stroke-width="1.7"/><g transform="translate(245 134) scale(1.35)" stroke="#4fd9ff" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="12" width="18" height="8" rx="2"/><path d="M11 16h6"/><path d="M7 16h0" stroke-width="2.4"/><path d="M8 12V8M16 12V8M6 6l2 2M18 6l-2 2"/></g><text x="261" y="200" fill="#c7d4e6" font-size="10.5" text-anchor="middle">${esc(router)}</text></g>
      ${drop}
      <text x="500" y="150" fill="#44546f" font-size="12" text-anchor="middle">internet</text>
      <ellipse cx="500" cy="150" rx="150" ry="8" fill=none stroke="#17202e" stroke-dasharray="3 7"/>
-     <g><rect x="708" y="122" width="62" height="56" rx="10" fill="var(--card2)" stroke="url(#tg)" stroke-width="1.7"/><text x="739" y="156" font-size="18" text-anchor="middle">🏢</text><text x="739" y="198" fill="#c7d4e6" font-size="10.5" text-anchor="middle">Oficina</text></g>
+     <g><rect x="708" y="122" width="62" height="56" rx="10" fill="var(--card2)" stroke="url(#tg)" stroke-width="1.7"/><g transform="translate(723 134) scale(1.35)" stroke="#2ddf9b" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-3h4v3"/></g><text x="739" y="200" fill="#c7d4e6" font-size="10.5" text-anchor="middle">Oficina</text></g>
      <path id="l2" d="M770 150 H912" stroke="var(--line)" stroke-width="1.6" opacity=".5"/>
      <g><rect x="912" y="128" width="54" height="44" rx="9" fill="var(--card2)" stroke="var(--line)"/><text x="939" y="155" fill="#9fb3cf" font-size="11" text-anchor="middle">LAN</text><text x="939" y="190" fill="var(--mut)" font-size="10" text-anchor="middle">${esc(peer)}</text></g>
      ${pkP('M88 150 H230', BL, 3, 2.0)}
