@@ -269,6 +269,23 @@ def api_snmp():
     return jsonify(res)
 
 
+@app.route("/api/responder/catalogo")
+def api_responder_catalogo():
+    import respuesta
+    ip = request.args.get("ip", "")
+    return jsonify({"ip": ip, "vendores": respuesta.catalogo(ip)})
+
+
+@app.route("/api/responder/bloquear", methods=["POST"])
+def api_responder_bloquear():
+    import respuesta
+    d = request.get_json(force=True, silent=True) or {}
+    res = respuesta.bloquear_api(d.get("vendor"), d.get("ip"), d.get("host", ""),
+                                 d.get("usuario", ""), d.get("password", ""),
+                                 d.get("token", ""), int(d.get("puerto", 443)))
+    return jsonify(res)
+
+
 @app.route("/api/webhook/test")
 def api_webhook_test():
     import webhook

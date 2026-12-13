@@ -556,7 +556,8 @@ function pintar(d){
       <div class=det id=det${idx}>
         <div class=row style="gap:10px;margin-bottom:10px"><button class=sec onclick="bloquearIp('${i.ip}',this)" style="background:#ff5d6e;color:#fff;display:inline-flex;align-items:center;gap:6px"><svg viewBox='0 0 24 24' width=13 height=13 fill=none stroke=currentColor stroke-width=2><circle cx=12 cy=12 r=9 /><path d='M5.6 5.6l12.8 12.8' /></svg>Bloquear ${esc(i.ip)}</button>
           <button class=sec onclick="location.href='/api/ipsec/reglas?ip=${encodeURIComponent(i.ip)}'" style='display:inline-flex;align-items:center;gap:6px'><svg viewBox='0 0 24 24' width=13 height=13 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d='M12 3v12M8 11l4 4 4-4M4 19h16' /></svg>Reglas RouterOS</button>
-          <button class=sec onclick="bloquearApi('${i.ip}',this)" style="background:#4fd9ff;color:#04121a;display:inline-flex;align-items:center;gap:6px"><svg viewBox='0 0 24 24' width=13 height=13 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d='M8 3H5v18h3M16 3h3v18h-3M9 12h6' /></svg>Bloquear por API</button></div>
+          <button class=sec onclick="bloquearApi('${i.ip}',this)" style="background:#4fd9ff;color:#04121a;display:inline-flex;align-items:center;gap:6px"><svg viewBox='0 0 24 24' width=13 height=13 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d='M8 3H5v18h3M16 3h3v18h-3M9 12h6' /></svg>Bloquear por API</button>
+          <button class=sec onclick="verComandos('${i.ip}')" style='display:inline-flex;align-items:center;gap:6px'><svg viewBox='0 0 24 24' width=13 height=13 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d='M8 9l3 3-3 3M13 15h3' /><rect x=3 y=4 width=18 height=16 rx=2 /></svg>Comandos de bloqueo (multivendor)</button></div>
         <b style="color:${col}">Recomendaciones de mitigación</b><ul>${recs}</ul>
         <b style="color:${col}">Evidencia (muestras del log)</b>
         <table><tr><th>Hora</th><th>Tipo</th><th>Mensaje</th></tr>${evid}</table>
@@ -607,6 +608,23 @@ function pintar(d){
   dibujarCharts(d);
 }
 
+function verComandos(ip){fetch('/api/responder/catalogo?ip='+encodeURIComponent(ip)).then(r=>r.json()).then(d=>{
+  const V=d.vendores||{};const keys=Object.keys(V);
+  let ov=document.getElementById('cmdOv');if(ov)ov.remove();
+  ov=document.createElement('div');ov.id='cmdOv';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(2,6,14,.72);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px';
+  const opts=keys.map(k=>`<option value="${k}">${esc(V[k].nombre)}</option>`).join('');
+  ov.innerHTML=`<div style="background:var(--card);border:1px solid var(--line);border-radius:16px;max-width:680px;width:100%;padding:20px;max-height:85vh;overflow:auto">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b style="font-size:16px">Comandos de bloqueo · <span class=mono>${esc(ip)}</span></b>
+      <span onclick="document.getElementById('cmdOv').remove()" style="cursor:pointer;color:var(--mut);font-size:20px">&times;</span></div>
+    <p class=hint style="margin:0 0 10px">Elige el fabricante del equipo donde quieres bloquear. Cópialo y pégalo en su consola. Cyber4 es multivendor: funciona en cualquiera.</p>
+    <select id=cmdVendor onchange="cmdShow('${esc(ip)}')" style="max-width:260px;margin-bottom:10px">${opts}</select>
+    <pre id=cmdPre style="background:#0b1119;border:1px solid var(--line);border-radius:10px;padding:14px;font-size:12.5px;overflow:auto;color:#cfe0f5;white-space:pre-wrap"></pre>
+    <button class=sec onclick="cmdCopy()" style="margin-top:8px">Copiar</button></div>`;
+  document.body.appendChild(ov);window._cmdCat=V;cmdShow(ip);});}
+function cmdShow(ip){const k=document.getElementById('cmdVendor').value;const V=window._cmdCat||{};
+  document.getElementById('cmdPre').textContent=(V[k]?V[k].comandos.join('\n'):'');}
+function cmdCopy(){const t=document.getElementById('cmdPre').textContent;navigator.clipboard&&navigator.clipboard.writeText(t);}
 function bloquearIp(ip,btn){fetch('/api/bloquear?ip='+encodeURIComponent(ip)).then(r=>r.json()).then(d=>{if(btn){btn.innerHTML="<svg viewBox='0 0 24 24' width=13 height=13 fill=none stroke=currentColor stroke-width=2.4 stroke-linecap=round stroke-linejoin=round><path d='M20 6L9 17l-5-5' /></svg>"+ip+' bloqueada';btn.style.background='#2ddf9b';btn.style.color='#04121a';}});}
 function buildTunnel(d){
   const ctx=d.contexto||{};
