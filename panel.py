@@ -20,6 +20,58 @@ def _recurso(nombre):
     return os.path.join(base, nombre)
 
 
+def _snapshot_real():
+    """Construye el panel SOLO con datos reales (syslog), mismo formato que el demo.
+
+    En modo REAL no hay nada simulado: si no han llegado logs de tus equipos,
+    los contadores están en cero. Cuando llegan, el dashboard se llena de verdad.
+    """
+    import colectores, mitigacion, motor
+    from collections import Counter
+    r = colectores.SYSLOG.analizar(vendor="auto")
+    st = r["stats"]
+
+    def mapinc(i):
+        rec = i.get("recomendacion", [])
+        if not isinstance(rec, list):
+            rec = [rec] if rec else []
+        return {"ip": i["ip"], "sev": i["severidad"], "ev": i["eventos"],
+                "conf": i.get("confianza", "Media"), "tipos": i.get("tipos", []),
+                "tecnicas": i.get("tecnicas", []), "mitre": i.get("mitre", ""),
+                "servidor": i.get("servidor", "externo"), "rutas": i.get("puertos", []),
+                "recs": rec, "evidencia": i.get("evidencia", [])}
+
+    incidentes = [mapinc(i) for i in r["incidentes"]]
+    por_tipo = Counter()
+    tecs = set()
+    for i in incidentes:
+        for t in i["tipos"]:
+            por_tipo[t] += 1
+        for t in i["tecnicas"]:
+            tecs.add(t)
+    MX = [("Reconocimiento", "T1595", "Escaneo activo", "escaneo_vpn"),
+          ("Acceso inicial", "T1110", "Fuerza bruta", "auth_fallida"),
+          ("Acceso inicial", "T1190", "Exploit de servicio público", "exploit_malformado"),
+          ("Acceso inicial", "T1133", "Servicio remoto externo", "peer_no_autorizado"),
+          ("Impacto", "T1499", "Denegación de servicio", "negociacion_fallida")]
+    desc = getattr(motor, "MITRE_DESC", {})
+    mitre = [{"tactica": t, "tecnica": tec, "nombre": n, "observado": tec in tecs,
+              "desc": (desc.get(tec, ("", ""))[1] if isinstance(desc.get(tec), tuple) else "")}
+             for t, tec, n, _c in MX]
+    crit = sum(1 for i in incidentes if i["sev"] == "Crítica")
+    health = max(5, 100 - crit * 18 - (len(incidentes) - crit) * 7)
+    bloq = sorted(getattr(mitigacion, "BLOQUEADAS", []) or [])
+    rec_st = colectores.SYSLOG.estado()
+    return {"stats": {"procesados": st["procesados"], "ataques": st["eventos_ataque"],
+                      "incidentes": len(incidentes), "criticos": crit,
+                      "ips": len({i["ip"] for i in incidentes}), "health": health},
+            "incidentes": incidentes, "por_tipo": dict(por_tipo), "timeline": [],
+            "anomalas": [], "feed": [], "mitre": mitre, "activos": [],
+            "bloqueadas": bloq, "recibidas": rec_st.get("recibidas", 0),
+            "receptor_activo": rec_st.get("activo", False),
+            "vendores": r["contexto"].get("vendores", {})}
+
+
 def registrar(app, vivo):
 
     @app.route("/")
@@ -48,7 +100,8 @@ def registrar(app, vivo):
 
     @app.route("/api/panel")
     def api_panel():
-        data = vivo.snapshot()
+        real = not getattr(vivo, "simular", True)
+        data = _snapshot_real() if real else vivo.snapshot()
         geo = geoip.puntos_de_incidentes(data.get("incidentes", []))
         try:
             import inventario
@@ -57,7 +110,18 @@ def registrar(app, vivo):
             inv = inventario.cargar()
         except Exception:
             inv = {}
-        return jsonify({"web": data, "geo": geo, "sede": geoip.SEDE, "inventario": inv})
+        return jsonify({"web": data, "geo": geo, "sede": geoip.SEDE,
+                        "inventario": inv, "modo": "real" if real else "demo"})
+
+    @app.route("/api/modo", methods=["GET", "POST"])
+    def api_modo():
+        if request.method == "POST":
+            d = request.get_json(force=True, silent=True) or {}
+            if d.get("modo") == "real":
+                vivo.modo_real()
+            else:
+                vivo.modo_demo()
+        return jsonify({"modo": "demo" if getattr(vivo, "simular", True) else "real"})
 
     @app.route("/api/inventario", methods=["GET", "POST"])
     def api_inventario():
@@ -258,6 +322,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
       <div class=chip><svg viewBox="0 0 24 24"><circle cx=12 cy=12 r=9 /><path d="M12 7v5l3 2" /></svg><b id=cClock>--:--:--</b></div>
       <div class=chip><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg><b><span id=cEps>0</span>/s</b></div>
       <div class=chip>Nivel <b id=cLevel>—</b></div>
+      <button id=modoBtn onclick="toggleModo()" title="Cambia entre datos simulados (DEMO) y datos reales de tus equipos (REAL)" style="border:0;border-radius:9px;padding:7px 14px;font-weight:800;font-size:12px;letter-spacing:.5px;cursor:pointer;background:#ffb34022;color:#ffb340">DEMO</button>
       <div class=live><span class=pulse></span>EN VIVO</div>
       <button class=tbtn id=sndBtn onclick="toggleSnd()" title="Sonido de alerta ante críticos"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" /></svg></button>
       <button class=tbtn onclick="location.href='/informe?print=1'" title="Exportar informe a PDF"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4v-6h16v6h-2M8 14h8v7H8z" /></svg></button>
@@ -270,6 +335,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
     </div>
     <div class=scanbar></div>
   </div>
+  <div id=modoBanner style="display:none;padding:8px 18px;font-size:12.5px;font-weight:600;text-align:center;border-bottom:1px solid var(--line)"></div>
   <div class=ticker><div class=in id=tickerIn></div></div>
   <div class=scroll>
     <section class="sec on" id=s_resumen>
@@ -459,7 +525,7 @@ function spark(el,arr,color){if(!el)return;const w=88,h=26,n=arr.length;if(n<2){
   const d=p.map((q,i)=>(i?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1)).join(' ');
   el.setAttribute('viewBox',`0 0 ${w} ${h}`);el.innerHTML=`<path d="${d} L${w} ${h} L0 ${h} Z" fill="${color}1f" /><path d="${d}" fill=none stroke="${color}" stroke-width=1.6 />`;}
 
-async function tick(){try{const r=await fetch('/api/panel');D=await r.json();stream();render();}catch(e){}}
+async function tick(){try{const r=await fetch('/api/panel');D=await r.json();if(D.modo&&D.modo!==MODO){MODO=D.modo;pintarModo();}stream();render();}catch(e){}}
 function stream(){const s=D.web.stats;const dP=Math.max(0,s.procesados-prev.proc),dA=Math.max(0,s.ataques-prev.atk);
   if(prev.proc){epsN.push(Math.max(0,dP-dA));epsA.push(dA);if(epsN.length>40){epsN.shift();epsA.shift();}}
   hist.pet.push(s.procesados);hist.atk.push(s.ataques);hist.inc.push(s.incidentes);['pet','atk','inc'].forEach(k=>{if(hist[k].length>24)hist[k].shift();});
@@ -798,6 +864,16 @@ function applyTheme(t){const light=t==='light';document.documentElement.setAttri
   Object.values(C).forEach(c=>{try{c.dispose()}catch(e){}});C={};mapReady=false;render();if(cur==='mapa')setTimeout(initMapa,20);
   if(vpnLoaded)ce('vpnFrame').src='/ipsec?embed=1&theme='+(light?'light':'dark');}
 function toggleTheme(){applyTheme(document.documentElement.getAttribute('data-theme')==='light'?'dark':'light');}
+let MODO='demo';
+function pintarModo(){const b=ce('modoBtn'),ban=ce('modoBanner'),real=MODO==='real';
+  if(b){b.textContent=real?'REAL':'DEMO';b.style.background=real?'#2ddf9b22':'#ffb34022';b.style.color=real?'#2ddf9b':'#ffb340';}
+  if(ban){ban.style.display='block';
+    if(real){ban.style.background='#0e2a20';ban.style.color='#8ff0c4';ban.innerHTML='● <b>MODO REAL</b> — solo datos de tus equipos (syslog/SSH). Nada simulado. Si no llegan logs, los contadores están en cero. Conecta tus equipos en <b>VPN / IPsec → Syslog</b>.';}
+    else{ban.style.background='#2a2410';ban.style.color='#ffd79a';ban.innerHTML='● <b>MODO DEMO</b> — datos simulados para presentación. Cambia a <b>REAL</b> (arriba) para ver solo tus equipos.';}}
+  const sb=ce('simBtn');if(sb)sb.style.display=real?'none':'';}
+function toggleModo(){const nuevo=MODO==='demo'?'real':'demo';
+  if(nuevo==='real'&&!confirm('Cambiar a MODO REAL: se apaga el tráfico simulado y el panel mostrará SOLO datos reales de tus equipos (vía syslog/SSH). ¿Continuar?'))return;
+  fetch('/api/modo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({modo:nuevo})}).then(r=>r.json()).then(d=>{MODO=d.modo;pintarModo();prev={proc:0,atk:0,inc:0,crit:0};epsN=[];epsA=[];hist={pet:[],atk:[],inc:[]};tick();});}
 function toggleFs(){try{if(document.fullscreenElement){document.exitFullscreen();}else{document.documentElement.requestFullscreen();}}catch(e){}}
 function simularAtaque(){const b=ce('simBtn');if(b){b.classList.add('on');setTimeout(()=>b.classList.remove('on'),900);}
   fetch('/api/simular?intensidad=3').then(r=>r.json()).then(d=>{if(sndOn)alarma();setTimeout(tick,300);
@@ -884,6 +960,7 @@ function cyclePal(){palI=(palI+1)%PAL.length;try{localStorage.setItem('c4pal',pa
 setInterval(()=>{ce('cClock').textContent=new Date().toLocaleTimeString('es-PE',{hour12:false});},1000);
 window.addEventListener('resize',()=>Object.values(C).forEach(c=>{try{c.resize()}catch(e){}}));
 const stl=document.createElement('style');stl.textContent='.flow{animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-22}}';document.head.appendChild(stl);
+fetch('/api/modo').then(r=>r.json()).then(d=>{MODO=d.modo;pintarModo();}).catch(()=>pintarModo());
 tick();setInterval(tick,1500);
 </script>
 </body></html>"""
