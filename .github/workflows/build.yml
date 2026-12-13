@@ -48,6 +48,7 @@ jobs:
           --collect-all sklearn --collect-all scipy --collect-all pandas
           --collect-all paramiko --collect-all webview
           --hidden-import generar_dataset --hidden-import generar_ejemplos_ipsec
+          --hidden-import webhook --hidden-import nube
           --add-data "echarts.min.js${{ matrix.sep }}."
           --add-data "world.json${{ matrix.sep }}."
           --add-data "logs_ejemplo${{ matrix.sep }}logs_ejemplo"

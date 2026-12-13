@@ -253,7 +253,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
         <div class="card col3 kpi" style="--kc:var(--amb)"><div class=n id=kAtk style=color:var(--amb)>0</div><div class=l>Eventos de ataque</div><div class=foot><span class=delta id=dAtk></span><svg class=spark id=spAtk></svg></div></div>
         <div class="card col3 kpi" style="--kc:var(--acc)"><div class=n id=kInc>0</div><div class=l>Incidentes</div><div class=foot><span class=delta id=dInc></span><svg class=spark id=spInc></svg></div></div>
         <div class="card col3 kpi" style="--kc:var(--red)"><div class=n id=kCrit style=color:var(--red)>0</div><div class=l>Críticos</div><div class=foot><span class=delta id=dCrit></span><span class=mono style=color:var(--mut);font-size:11px id=kTasa>0%</span></div></div>
-        <div class="card col8"><h3>Flujo de eventos en vivo</h3><div class="ch sm" id=cEpsChart></div></div>
+        <div class="card col8"><h3>Flujo de eventos en vivo <span class=tag id=anomTag style="margin-left:8px;text-transform:none;letter-spacing:0" title="Media móvil exponencial (EWMA) + z-score sobre eventos de ataque">flujo normal</span></h3><div class="ch sm" id=cEpsChart></div></div>
         <div class="card col4"><h3>Salud del sistema</h3><div class="ch sm" id=cGauge></div></div>
         <div class="card col4"><h3>Tipos de ataque</h3><div class=ch id=cTipos></div></div>
         <div class="card col4"><h3>Orígenes por país</h3><div class=ch id=cPais></div></div>
@@ -276,7 +276,8 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
     <section class=sec id=s_triaje>
       <div class=bento>
         <div class="card col12 sitrep"><h3>Resumen de situación · generado por IA <span class=tag id=sitBadge style=margin-left:8px>analizando…</span></h3><div id=sitRep style="font-size:14.5px;line-height:1.7;color:var(--ink2)"></div></div>
-        <div class="card col12"><h3>Cola de triaje · incidentes priorizados por riesgo <span style="float:right;font-size:11px;color:var(--mut);text-transform:none;letter-spacing:0">Score = severidad · volumen · confianza IA · criticidad MITRE · reincidencia</span></h3><div id=triageList style="display:flex;flex-direction:column;gap:11px"></div></div>
+        <div class="card col12"><h3>Cola de triaje · incidentes priorizados por riesgo <span style="float:right;font-size:11px;color:var(--mut);text-transform:none;letter-spacing:0">Score = severidad · volumen · confianza IA · criticidad MITRE · reputación</span></h3><div id=triageList style="display:flex;flex-direction:column;gap:11px"></div></div>
+        <div class="card col12"><h3>Correlación de casos · misma IP en varias fuentes o en el tiempo <span style="float:right;font-size:11px;color:var(--mut);text-transform:none;letter-spacing:0">cruza tráfico web + IPsec + historial</span></h3><div id=corrList style="display:flex;flex-direction:column;gap:10px"></div></div>
       </div>
     </section>
     <section class=sec id=s_vpn><iframe id=vpnFrame src="about:blank"></iframe></section>
@@ -306,6 +307,13 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
         <div class="card col6"><h3>Umbrales de detección</h3>
           <div id=cfgUmbrales></div>
           <div style="margin-top:10px"><button onclick="saveCfg()" style="background:var(--acc);color:#04121a;border:0;border-radius:9px;padding:9px 16px;font-weight:700;font-size:13px;cursor:pointer">Guardar cambios</button> <span id=cfgMsg style="color:var(--grn);font-size:12px;margin-left:8px"></span></div></div>
+        <div class="card col12"><h3>Webhook de notificaciones (Slack / Discord / Telegram) <span class=tag id=whBadge style=margin-left:8px>—</span></h3>
+          <p style="color:var(--mut);font-size:12.5px;margin:0 0 10px">Pega la URL del webhook entrante. Ante un incidente crítico, Cyber4 envía un aviso automático (POST JSON). La URL se guarda solo en memoria, no se sube al repositorio.</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+            <input id=cfgWebhook placeholder="https://hooks.slack.com/services/..." style="flex:1;min-width:280px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:9px 12px;color:var(--ink);font-family:ui-monospace,monospace;font-size:12.5px">
+            <button onclick="saveWebhook()" style="background:var(--acc);color:#04121a;border:0;border-radius:9px;padding:9px 16px;font-weight:700;font-size:13px;cursor:pointer">Guardar</button>
+            <button onclick="testWebhook()" style="background:var(--panel2);color:var(--ink);border:1px solid var(--line2);border-radius:9px;padding:9px 16px;font-weight:600;font-size:13px;cursor:pointer">Probar</button>
+            <span id=whMsg style="color:var(--mut);font-size:12px"></span></div></div>
         <div class="card col12"><h3>Servidores monitoreados</h3><div id=cfgServers style="display:flex;gap:8px;flex-wrap:wrap"></div></div>
       </div>
     </section>
@@ -349,6 +357,7 @@ function beep(f,d){if(!ac||!sndOn)return;const o=ac.createOscillator(),g=ac.crea
 function alarma(){beep(1040,.12);setTimeout(()=>beep(760,.16),140);}
 /* configuración */
 function cfgLoad(){fetch('/api/config').then(r=>r.json()).then(c=>{
+  if(ce('whBadge')){ce('whBadge').textContent=c.webhook_ok?'configurado':'sin configurar';ce('whBadge').style.color=c.webhook_ok?'var(--grn)':'var(--mut)';}
   ce('cfgAlert').innerHTML=`Destino de alertas: <b class=mono>${esc(c.alert_to)}</b><br>Estado SMTP: ${c.smtp_ok?'<span style=color:var(--grn)>configurado ✓</span>':'<span style=color:var(--amb)>sin configurar · se registra en alertas.log</span>'}`;
   ce('cfgUmbrales').innerHTML=Object.entries(c.umbrales||{}).map(([k,v])=>`<label style="display:flex;justify-content:space-between;align-items:center;margin:9px 0;font-size:13px"><span style=color:var(--ink2)>${esc(k)}</span><input data-k="${k}" value="${v}" style="width:90px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;color:var(--ink);font-family:ui-monospace,monospace"></label>`).join('');
   ce('cfgServers').innerHTML=(c.servidores||[]).map(s=>`<span class=tag style="font-size:13px;padding:5px 11px;display:inline-flex;align-items:center;gap:6px"><svg viewBox='0 0 24 24' width=13 height=13 fill=none stroke=currentColor stroke-width=1.8 stroke-linecap=round stroke-linejoin=round><rect x=3 y=4 width=18 height=6 rx=1.5 /><rect x=3 y=14 width=18 height=6 rx=1.5 /><path d='M7 7h.01M7 17h.01' /></svg>${esc(s)}</span>`).join('');});}
@@ -356,6 +365,9 @@ function saveCfg(){const u={};document.querySelectorAll('#cfgUmbrales input').fo
   fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({umbrales:u})}).then(r=>r.json()).then(()=>{ce('cfgMsg').textContent='Guardado ✓';setTimeout(()=>ce('cfgMsg').textContent='',2500);});}
 function testAlert(){ce('cfgAlertMsg').textContent='Enviando…';fetch('/api/test-alerta').then(r=>r.json()).then(d=>{ce('cfgAlertMsg').textContent='Listo — revisa tu correo o alertas.log';}).catch(()=>ce('cfgAlertMsg').textContent='Error');}
 /* replay del ataque */
+function saveWebhook(){const u=ce('cfgWebhook').value.trim();ce('whMsg').textContent='Guardando…';
+  fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({webhook_url:u})}).then(r=>r.json()).then(d=>{ce('whMsg').textContent=d.webhook_ok?'Webhook activo ✓':'Webhook vacío';cfgLoad();}).catch(()=>ce('whMsg').textContent='Error');}
+function testWebhook(){ce('whMsg').textContent='Enviando prueba…';fetch('/api/webhook/test').then(r=>r.json()).then(d=>{ce('whMsg').textContent=d.ok?('Enviado ✓'+(d.status?(' ('+d.status+')'):'')):('No se pudo enviar: '+(d.motivo||'error'));}).catch(()=>ce('whMsg').textContent='Error de red');}
 function replay(){if(!D)return;ce('topo').dataset.sig='';topo(D.web);}
 function histSave(){ce('histMsg').textContent='Guardando…';fetch('/api/guardar').then(r=>r.json()).then(d=>{ce('histMsg').textContent='Guardado en '+d.destino+' ('+d.guardados+' incidentes)';histLoad();}).catch(e=>ce('histMsg').textContent='Error: '+e);}
 let histSnaps=[];
@@ -416,12 +428,26 @@ function gauge(id,v){const c=mk(id);if(!c)return;c.setOption({series:[{type:'gau
   pointer:{width:3,length:'62%',itemStyle:{color:CV('--ink')}},anchor:{show:true,size:7,itemStyle:{color:CV('--ink')}},
   detail:{valueAnimation:true,fontSize:30,fontWeight:800,color:CV('--ink'),offsetCenter:[0,'26%'],formatter:'{value}'},
   title:{show:true,offsetCenter:[0,'58%'],color:CV('--mut'),fontSize:11,formatter:'Índice de salud'},data:[{value:v}]}]});}
+/* Detección de anomalías: media móvil exponencial (EWMA) + z-score */
+let anomCount=0;
+function anomalias(arr,alpha=0.3,zmax=2.5){const out=[];let m=null,v=0;
+  for(let k=0;k<arr.length;k++){const x=arr[k];
+    if(m===null){m=x;v=1;continue;}
+    const sd=Math.sqrt(v)||1,z=(x-m)/sd;
+    if(z>=zmax&&x>m+1&&(k===arr.length-1||arr[k]>=arr[k-1]))out.push({idx:k,val:x,z:+z.toFixed(1)});
+    const d=x-m;m=m+alpha*d;v=(1-alpha)*(v+alpha*d*d);}
+  return out;}
 function epsChart(){const c=mk('cEpsChart');if(!c)return;const x=epsN.map((_,i)=>i);
+  const an=anomalias(epsA);anomCount=an.length;
+  const mp=an.map(a=>({xAxis:a.idx,yAxis:(epsN[a.idx]||0)+a.val,value:'z'+a.z,
+     itemStyle:{color:'#ff5d6e'},label:{color:'#fff',fontSize:9,position:'top'},symbol:'pin',symbolSize:28}));
   c.setOption({grid:{left:30,right:12,top:12,bottom:16},tooltip:Object.assign({trigger:'axis'},TT()),
    legend:{data:['Normal','Ataque'],right:0,top:0,textStyle:{color:CV('--mut'),fontSize:10},icon:'roundRect',itemWidth:9,itemHeight:9},
    xAxis:{type:'category',data:x,show:false,boundaryGap:false},yAxis:{type:'value',splitLine:{lineStyle:{color:CV('--line')}},axisLabel:{color:CV('--mut'),fontSize:9}},animationDuration:300,
    series:[{name:'Normal',type:'line',stack:'e',smooth:.4,symbol:'none',areaStyle:{color:'rgba(91,155,255,.16)'},lineStyle:{width:1.5,color:CV('--blue')},data:epsN},
-    {name:'Ataque',type:'line',stack:'e',smooth:.4,symbol:'none',areaStyle:{color:'rgba(255,93,110,.26)'},lineStyle:{width:1.5,color:CV('--red')},data:epsA}]});}
+    {name:'Ataque',type:'line',stack:'e',smooth:.4,symbol:'none',areaStyle:{color:'rgba(255,93,110,.26)'},lineStyle:{width:1.5,color:CV('--red')},data:epsA,
+     markPoint:{data:mp,silent:true}}]});
+  const tag=ce('anomTag');if(tag){tag.textContent=anomCount?anomCount+' anomalía'+(anomCount>1?'s':''):'flujo normal';tag.style.color=anomCount?'#ff5d6e':'var(--mut)';}}
 function dona(id,obj){const c=mk(id);if(!c)return;const col={'Escaneo de rutas':'#5b9bff','Fuerza bruta':'#ffb340','Rutas sensibles':'#a78bfa','Explotación web':'#ff5d6e','Inyección de comandos':'#4fd9ff','SSRF':'#f0a6ff'};
   const data=Object.entries(obj).map(([k,v])=>({name:k,value:v,itemStyle:{color:col[k]||'#5b9bff'}}));
   c.setOption({tooltip:Object.assign({trigger:'item'},TT()),legend:{type:'scroll',bottom:0,textStyle:{color:CV('--mut'),fontSize:10}},
@@ -438,16 +464,34 @@ function fq(){return (ce('q')&&ce('q').value||'').toLowerCase().trim();}
 /* ===== Motor de puntuación de riesgo (algoritmo ponderado, 0-100) ===== */
 const MITRE_W={T1190:12,T1133:11,T1210:11,T1059:10,T1499:9,T1110:8,T1046:6,T1595:5,T1071:7};
 const MITRE_NOM={T1190:'Exploit de servicio público',T1110:'Fuerza bruta',T1046:'Escaneo de red',T1133:'Acceso remoto externo',T1499:'Denegación de servicio',T1059:'Ejecución de comandos'};
-function riesgo(i){
+/* ===== Reputación de IP offline (threat-intel local, sin red) ===== */
+const REPUT=[
+  {re:/^185\.220\.(100|101|102)\./,etq:'Nodo de salida Tor',w:16},
+  {re:/^45\.14[0-9]\./,etq:'Hosting abusivo (bulletproof)',w:14},
+  {re:/^91\.219\.23[0-9]\./,etq:'Rango asociado a botnet',w:13},
+  {re:/^193\.142\.5[0-9]\./,etq:'Escáner masivo conocido',w:12},
+  {re:/^103\.(7[0-9]|8[0-9])\./,etq:'IP reportada por abuso SSH/HTTP',w:10},
+  {re:/^(5|46|176|178)\.188\./,etq:'Proxy anónimo',w:9}
+];
+const PAIS_RISK={'Corea del Norte':7,'Rusia':5,'China':5,'Irán':5,'Rumanía':3,'Vietnam':3,'Nigeria':3,'Ucrania':3,'Brasil':2,'India':2,'Turquía':2};
+function reputacion(ip,pais){let w=0;const listas=[];
+  for(const r of REPUT){if(r.re.test(ip||'')){if(r.w>w)w=r.w;listas.push(r.etq);}}
+  const pr=PAIS_RISK[pais]||0;if(pr)listas.push('Geolocalización de alto riesgo ('+pais+')');
+  const score=Math.min(20,w+pr);
+  const etq=score>=15?['Maliciosa','#ff5d6e']:score>=8?['Sospechosa','#ffb340']:score>0?['Dudosa','#5b9bff']:['Sin reportes','#7c8798'];
+  return {score,etq,listas};}
+const FMAX={Severidad:40,Volumen:20,'IA':18,MITRE:14,'Reincid.':10,'Reputación':20};
+function riesgo(i,pais){
   const fsev={'Crítica':40,'Alta':28,'Media':15,'Baja':6}[i.sev]||10;
   const fvol=Math.min(20,Math.round(Math.log2((i.ev||1)+1)*4.2));        // volumen (escala log)
   const fia={'Alta':18,'Media':10,'Baja':4}[i.conf]||6;                   // confianza del modelo IA
   const tecs=(i.tecnicas&&i.tecnicas.length?i.tecnicas:[i.mitre]).filter(Boolean);
   const fmit=Math.min(14,Math.max(0,...tecs.map(t=>MITRE_W[t]||5)));       // criticidad MITRE
   const frec=Math.min(10,Math.max(0,(tecs.length-1)*5));                  // multi-técnica / reincidencia
-  const score=Math.max(1,Math.min(100,fsev+fvol+fia+fmit+frec));
+  const rep=reputacion(i.ip,pais);                                        // threat-intel local
+  const score=Math.max(1,Math.min(100,Math.round(fsev+fvol+fia+fmit+frec+rep.score)));
   const banda=score>=70?['CRÍTICO','#ff5d6e']:score>=45?['ALTO','#ffb340']:score>=25?['MEDIO','#5b9bff']:['BAJO','#7c8798'];
-  return {score,banda,f:{Severidad:fsev,Volumen:fvol,'IA':fia,MITRE:fmit,'Reincid.':frec}};
+  return {score,banda,rep,f:{Severidad:fsev,Volumen:fvol,'IA':fia,MITRE:fmit,'Reincid.':frec,'Reputación':rep.score}};
 }
 function accion(i,r){
   if(r.score>=70)return'Bloquear la IP de inmediato y aislar el servidor afectado.';
@@ -460,7 +504,7 @@ function accion(i,r){
 function sitReport(inc,ipP){
   const n=inc.length;
   if(!n)return{txt:'<b style=color:var(--grn)>Sin incidentes activos.</b> El tráfico analizado es consistente con operación normal; ninguna IP supera el umbral de riesgo.',badge:['estable','var(--grn)']};
-  const ranked=inc.map(i=>({i,r:riesgo(i)})).sort((a,b)=>b.r.score-a.r.score);
+  const ranked=inc.map(i=>({i,r:riesgo(i,ipP[i.ip])})).sort((a,b)=>b.r.score-a.r.score);
   const crit=ranked.filter(x=>x.r.score>=70).length, alto=ranked.filter(x=>x.r.score>=45&&x.r.score<70).length;
   const cPais={},cTec={};inc.forEach(i=>{const p=ipP[i.ip]||'origen desconocido';cPais[p]=(cPais[p]||0)+1;(i.tipos||[]).forEach(t=>cTec[t]=(cTec[t]||0)+1);});
   const topPais=Object.entries(cPais).sort((a,b)=>b[1]-a[1])[0];
@@ -477,26 +521,47 @@ function sitReport(inc,ipP){
   const badge=crit?['acción requerida','#ff5d6e']:alto?['elevado','#ffb340']:['monitoreo','#5b9bff'];
   return {txt,badge};
 }
-function triaje(inc){const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);
+/* ===== Correlación multi-fuente: agrupa la misma IP por fuentes y tiempo ===== */
+let corrHist=null;
+function corrPinta(inc){const box=ce('corrList');if(!box)return;
+  const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);const casos={};
+  const add=(ip,fuente,tec,ev,pais)=>{const c=casos[ip]||(casos[ip]={ip,fuentes:new Set(),tecs:new Set(),apar:0,ev:0,pais:pais||''});
+    c.fuentes.add(fuente);if(tec)String(tec).split(/[,\s]+/).forEach(t=>t&&c.tecs.add(t));c.apar++;c.ev+=(+ev||0);if(pais&&!c.pais)c.pais=pais;};
+  (inc||[]).forEach(i=>add(i.ip,'web',(i.tecnicas||[i.mitre]).join(' '),i.ev,ipP[i.ip]));
+  (corrHist||[]).forEach(h=>add(h.ip,h.fuente||'web',h.mitre,h.eventos,''));
+  const arr=Object.values(casos).filter(c=>c.fuentes.size>1||c.apar>1||c.tecs.size>1).sort((a,b)=>(b.fuentes.size-a.fuentes.size)||(b.apar-a.apar));
+  box.innerHTML=arr.length?arr.slice(0,10).map(c=>{
+    const multi=c.fuentes.size>1,persist=c.apar>1;
+    const col=multi?'#ff5d6e':persist?'#ffb340':'#5b9bff';
+    const fb=[...c.fuentes].map(f=>`<span class=pill style="background:var(--panel);border:1px solid var(--line2);color:var(--ink2);font-size:10px">${esc(f)}</span>`).join(' ');
+    const tb=[...c.tecs].slice(0,5).map(t=>`<span class=tag>${esc(t)}</span>`).join(' ');
+    return `<div style="display:flex;align-items:center;gap:14px;background:var(--panel2);border:1px solid var(--line);border-left:3px solid ${col};border-radius:12px;padding:11px 15px">
+      <div style="min-width:150px"><b class=mono style=color:var(--ink)>${FLAG[c.pais]||''} ${esc(c.ip)}</b><div style="font-size:11px;color:var(--mut);margin-top:2px">${esc(c.pais||'—')} · ${c.ev} eventos</div></div>
+      <div style="flex:1;display:flex;flex-wrap:wrap;gap:6px;align-items:center">${fb} ${tb}</div>
+      <div style="text-align:right;min-width:120px">${multi?`<span class=pill style="background:#ff5d6e22;color:#ff5d6e;font-size:10px">multi-fuente</span>`:''} ${persist?`<span class=pill style="background:#ffb34022;color:#ffb340;font-size:10px">reincidente ×${c.apar}</span>`:''}</div>
+    </div>`;}).join(''):'<span style="color:var(--mut);font-size:13px">Sin correlaciones aún. Guarda snapshots o analiza IPsec para cruzar una misma IP entre fuentes y en el tiempo.</span>';}
+function correlacion(inc){if(corrHist){corrPinta(inc);}
+  fetch('/api/historial').then(r=>r.json()).then(d=>{corrHist=(d.items||[]);corrPinta(inc);}).catch(()=>{corrHist=corrHist||[];corrPinta(inc);});}
+function triaje(inc){const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);correlacion(inc);
   const rep=sitReport(inc||[],ipP);
   if(ce('sitRep'))ce('sitRep').innerHTML=rep.txt;
   if(ce('sitBadge')){ce('sitBadge').textContent=rep.badge[0];ce('sitBadge').style.color=rep.badge[1];ce('sitBadge').style.borderColor=rep.badge[1]+'66';}
   if(ce('navTri'))ce('navTri').textContent=(inc||[]).length;
-  const ranked=(inc||[]).map(i=>({i,r:riesgo(i)})).sort((a,b)=>b.r.score-a.r.score);
+  const ranked=(inc||[]).map(i=>({i,r:riesgo(i,ipP[i.ip])})).sort((a,b)=>b.r.score-a.r.score);
   const box=ce('triageList');if(!box)return;
   box.innerHTML=ranked.map(({i,r})=>{const p=ipP[i.ip]||'—',idx=D.web.incidentes.indexOf(i);
-    const bars=Object.entries(r.f).map(([k,v])=>`<div style="text-align:center"><div style="height:34px;width:20px;background:var(--panel2);border-radius:4px;position:relative;overflow:hidden;margin:0 auto"><i style="position:absolute;bottom:0;left:0;right:0;height:${Math.round(v/14*100)}%;background:${r.banda[1]}"></i></div><div style="font-size:9px;color:var(--mut);margin-top:3px">${k}</div></div>`).join('');
+    const bars=Object.entries(r.f).map(([k,v])=>`<div style="text-align:center"><div style="height:34px;width:20px;background:var(--panel2);border-radius:4px;position:relative;overflow:hidden;margin:0 auto"><i style="position:absolute;bottom:0;left:0;right:0;height:${Math.round(v/(FMAX[k]||14)*100)}%;background:${r.banda[1]}"></i></div><div style="font-size:9px;color:var(--mut);margin-top:3px">${k}</div></div>`).join('');
     return `<div onclick=openInc(${idx}) style="cursor:pointer;display:flex;align-items:center;gap:16px;background:var(--panel2);border:1px solid var(--line);border-left:3px solid ${r.banda[1]};border-radius:12px;padding:13px 16px">
       <div style="text-align:center;min-width:64px"><div style="font-size:30px;font-weight:800;color:${r.banda[1]};line-height:1">${r.score}</div><div style="font-size:9.5px;color:var(--mut)">/ 100</div><span class=pill style="background:${r.banda[1]}22;color:${r.banda[1]};font-size:9.5px;margin-top:3px;display:inline-block">${r.banda[0]}</span></div>
       <div style="flex:1;min-width:0">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b class=mono style=color:var(--ink)>${FLAG[p]||''} ${esc(i.ip)}</b><span class=tag>${esc(i.mitre)}</span><span style="color:var(--mut);font-size:12px">${esc((i.tipos||[]).join(', '))} · ${i.ev} eventos · ${esc(p)}</span></div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b class=mono style=color:var(--ink)>${FLAG[p]||''} ${esc(i.ip)}</b><span class=tag>${esc(i.mitre)}</span><span class=pill style="background:${r.rep.etq[1]}1f;color:${r.rep.etq[1]};font-size:10px" title="${esc(r.rep.listas.join(' · ')||'sin reportes')}">rep: ${esc(r.rep.etq[0])}</span><span style="color:var(--mut);font-size:12px">${esc((i.tipos||[]).join(', '))} · ${i.ev} eventos · ${esc(p)}</span></div>
         <div style="margin-top:6px;font-size:12.5px;color:var(--ink2)"><b style=color:${r.banda[1]}>Acción recomendada:</b> ${esc(accion(i,r))}</div>
       </div>
       <div style="display:flex;gap:7px;align-items:flex-end">${bars}</div>
     </div>`;}).join('')||'<span style=color:var(--mut)>Sin incidentes en cola.</span>';}
 function incTable(inc){const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);const f=fq();
   let rows=(inc||[]).filter(i=>!f||i.ip.includes(f)||(i.mitre||'').toLowerCase().includes(f)||(ipP[i.ip]||'').toLowerCase().includes(f));
-  rows=rows.map(i=>({i,r:riesgo(i)})).sort((a,b)=>b.r.score-a.r.score);
+  rows=rows.map(i=>({i,r:riesgo(i,ipP[i.ip])})).sort((a,b)=>b.r.score-a.r.score);
   ce('incTbody').innerHTML=rows.slice(0,12).map(({i,r})=>{const col=SEV[i.sev]||'#888',p=ipP[i.ip]||'—';
    return `<tr onclick=openInc(${D.web.incidentes.indexOf(i)}) style=cursor:pointer><td><span style="display:inline-flex;align-items:center;gap:7px"><b style="color:${r.banda[1]};font-size:15px;font-variant-numeric:tabular-nums">${r.score}</b><div class=mini style=width:46px><i style="width:${r.score}%;background:${r.banda[1]}"></i></div></span></td><td><span class=pill style="background:${col}22;color:${col}">${esc(i.sev)}</span></td><td class=mono style=color:var(--ink)>${esc(i.ip)}</td><td>${FLAG[p]?`<span class=flag>${FLAG[p]}</span>`:''}${esc(p)}</td><td>${esc((i.tipos||[]).join(', '))} <span class=tag>${esc(i.mitre)}</span></td><td class=mono>${i.ev}</td><td><div style=display:flex;align-items:center;gap:7px><div class=mini style=width:54px><i style="width:${i.conf==='Alta'?90:i.conf==='Media'?55:25}%;background:${col}"></i></div><span style=color:var(--mut);font-size:11px>${esc(i.conf)}</span></div></td><td style=color:var(--mut)>${esc(i.ini)}</td></tr>`;}).join('')||'<tr><td colspan=8 style=color:var(--mut);padding:14px>Sin coincidencias</td></tr>';}
 function incList(inc,box){const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);
@@ -559,8 +624,40 @@ function applyTheme(t){const light=t==='light';document.documentElement.setAttri
 function toggleTheme(){applyTheme(document.documentElement.getAttribute('data-theme')==='light'?'dark':'light');}
 function toggleFs(){try{if(document.fullscreenElement){document.exitFullscreen();}else{document.documentElement.requestFullscreen();}}catch(e){}}
 function mitreMap(){const m={};(D.web.mitre||[]).forEach(x=>m[x.tecnica]=[x.nombre,x.desc]);return m;}
+/* ===== Kill-chain: reconstruye la secuencia del ataque sobre fases MITRE ===== */
+const KC_PHASES=[
+  {id:'recon',nom:'Reconocimiento',re:/escaneo|scan|rutas|sensibl|T1046|T1595|T1083/i,col:'#5b9bff'},
+  {id:'acceso',nom:'Acceso inicial',re:/fuerza|brute|explot|peer|T1110|T1190|T1133/i,col:'#ffb340'},
+  {id:'ejec',nom:'Ejecución',re:/inyec|comando|rce|ssrf|malform|T1059|T1210/i,col:'#a78bfa'},
+  {id:'impacto',nom:'Impacto',re:/dos|denegaci|flood|exfil|T1499/i,col:'#ff5d6e'}
+];
+function faseDe(txt){for(const p of KC_PHASES){if(p.re.test(txt||''))return p;}return null;}
+function killchain(i){
+  const evs=(i.evidencia||[]).map(e=>({t:e.fecha||e.tiempo||'',txt:((e.categoria||'')+' '+(e.metodo||'')+' '+(e.ruta||e.mensaje||'')).trim()}));
+  const tipos=((i.tipos||[]).join(' ')+' '+(i.tecnicas||[]).join(' ')+' '+(i.mitre||''));
+  const buckets={};KC_PHASES.forEach(p=>buckets[p.id]=[]);
+  evs.forEach(e=>{const p=faseDe(e.txt)||faseDe(tipos);if(p)buckets[p.id].push(e);});
+  return KC_PHASES.filter(p=>buckets[p.id].length||p.re.test(tipos)).map(p=>({p,evs:buckets[p.id].slice(0,3)}));
+}
+function kcHTML(i){const ch=killchain(i);if(!ch.length)return'';
+  const steps=ch.map((s,k)=>`<div style="display:flex;gap:12px">
+     <div style="display:flex;flex-direction:column;align-items:center">
+       <span style="width:14px;height:14px;border-radius:50%;background:${s.p.col};box-shadow:0 0 0 4px ${s.p.col}22;flex:none"></span>
+       ${k<ch.length-1?`<span style="width:2px;flex:1;background:var(--line2);margin:3px 0"></span>`:''}</div>
+     <div style="padding-bottom:${k<ch.length-1?'14px':'0'}"><b style="color:${s.p.col};font-size:13px">${k+1} · ${s.p.nom}</b>
+       ${s.evs.map(e=>`<div style="color:var(--mut);font-size:11.5px;margin-top:2px"><span class=mono>${esc(e.t)}</span> ${esc(e.txt.slice(0,70))}</div>`).join('')||'<div style=color:var(--mut);font-size:11.5px;margin-top:2px>técnica detectada en este incidente</div>'}</div>
+   </div>`).join('');
+  return `<h4>Cadena del ataque (kill-chain)</h4><div style="padding:4px 2px">${steps}</div>`;}
+function exportarCaso(idx){const i=D.web.incidentes[idx];if(!i)return;const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);
+  const r=riesgo(i,ipP[i.ip]);
+  const caso={generado:new Date().toISOString(),herramienta:'Cyber4 SOC',ip:i.ip,pais:ipP[i.ip]||null,severidad:i.sev,
+    riesgo:{score:r.score,banda:r.banda[0],factores:r.f},reputacion:{nivel:r.rep.etq[0],listas:r.rep.listas},
+    tecnicas:i.tecnicas||[i.mitre],tipos:i.tipos||[],eventos:i.ev,confianza:i.conf,servidor:i.servidor||null,
+    killchain:killchain(i).map(s=>s.p.nom),recomendaciones:i.recs||(i.rec?[i.rec]:[]),evidencia:i.evidencia||[]};
+  const blob=new Blob([JSON.stringify(caso,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='caso_'+i.ip.replace(/\./g,'-')+'.json';a.click();}
 function openInc(idx){const i=D.web.incidentes[idx];if(!i)return;const col=SEV[i.sev]||'#888',mm=mitreMap();
-  const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);
+  const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);const R=riesgo(i,ipP[i.ip]);
   const tec=(i.tecnicas||[]).map(c=>`<div class=mitrebox><b>${esc(c)}</b> — ${esc((mm[c]||['',''])[0])}<br><span style=color:var(--mut)>${esc((mm[c]||['',''])[1])}</span></div>`).join('');
   const recs=(i.recs||(i.rec?[i.rec]:[])).map(r=>`<li>${esc(r)}</li>`).join('');
   const ev=(i.evidencia||[]).slice(0,12).map(e=>`<tr><td style=color:var(--mut)>${esc(e.fecha||e.tiempo||'')}</td><td class=mono>${esc(e.metodo||'')}</td><td class=mono style=color:var(--ink)>${esc(e.ruta||e.mensaje||'')}</td><td class=mono>${esc(e.codigo||'')}</td></tr>`).join('');
@@ -568,7 +665,12 @@ function openInc(idx){const i=D.web.incidentes[idx];if(!i)return;const col=SEV[i
   ce('mcard').innerHTML=`<span class=x onclick="closeMod()"><svg viewBox='0 0 24 24' width=18 height=18 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round><path d='M6 6l12 12M18 6L6 18' /></svg></span>
     <h2>${FLAG[p]||'<svg viewBox=\'0 0 24 24\' width=17 height=17 style=vertical-align:-2px fill=none stroke=currentColor stroke-width=1.8 stroke-linecap=round stroke-linejoin=round><circle cx=12 cy=12 r=9 /><path d=\'M3 12h18M12 3c2.6 2.4 4 5.6 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.6-4-9s1.4-6.6 4-9z\' /></svg>'} <span class=mono>${esc(i.ip)}</span> <span class=pill style="background:${col}22;color:${col};margin-left:6px">${esc(i.sev)}</span></h2>
     <div style=color:var(--mut);font-size:12.5px>${i.ev} eventos · ${esc((i.tipos||[]).join(', '))} · confianza ${esc(i.conf)} · servidor ${esc(i.servidor||'—')} · ${esc(p||'')}</div>
-    <div class=actbtns><button class="ab block ${bl?'done':''}" onclick="blockInc('${i.ip}')">${bl?'IP bloqueada':'Bloquear esta IP'}</button><button class="ab rules" onclick="location.href='/descargar/reglas?ip=${encodeURIComponent(i.ip)}'">Reglas de bloqueo</button></div>
+    <div style="display:flex;gap:14px;align-items:center;margin:14px 0 4px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 14px"><div style="font-size:26px;font-weight:800;color:${R.banda[1]};line-height:1">${R.score}</div><div><div style="font-size:9.5px;color:var(--mut)">RIESGO / 100</div><span class=pill style="background:${R.banda[1]}22;color:${R.banda[1]};font-size:10px">${R.banda[0]}</span></div></div>
+      <div style="font-size:12.5px"><div style="color:var(--mut);font-size:9.5px;text-transform:uppercase;letter-spacing:.5px">Reputación (threat-intel local)</div><b style="color:${R.rep.etq[1]}">${R.rep.etq[0]}</b>${R.rep.listas.length?' · <span style=color:var(--mut)>'+R.rep.listas.map(esc).join(' · ')+'</span>':''}</div>
+    </div>
+    <div class=actbtns><button class="ab block ${bl?'done':''}" onclick="blockInc('${i.ip}')">${bl?'IP bloqueada':'Bloquear esta IP'}</button><button class="ab rules" onclick="location.href='/descargar/reglas?ip=${encodeURIComponent(i.ip)}'">Reglas de bloqueo</button><button class="ab rules" onclick="exportarCaso(${idx})">Exportar caso (JSON)</button></div>
+    ${kcHTML(i)}
     <h4>Técnicas MITRE ATT&CK</h4>${tec||'<span style=color:var(--mut)>—</span>'}
     <h4>Recomendaciones de mitigación</h4><ul style=margin:2px 0 6px 18px;font-size:13px>${recs||'<li>Revisar la actividad de la IP.</li>'}</ul>
     <h4>Evidencia (peticiones que dispararon la alerta)</h4><table class=tbl><thead><tr><th>Fecha</th><th>Método</th><th>Ruta</th><th>Cód</th></tr></thead><tbody>${ev}</tbody></table>`;

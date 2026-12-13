@@ -32,12 +32,15 @@ panel.registrar(app, VIVO) # añade / (app unificada), /world.json y /api/panel
 
 def _revisar_alertas(data):
     """Dispara una alerta por cada incidente crítico nuevo (deduplicado)."""
+    import webhook
     estados = []
     for i in data.get("incidentes", []):
         if i.get("sev") == "Crítica":
-            estados.append(alertas.enviar_alerta(
-                {"ip": i["ip"], "severidad": i["sev"], "eventos": i["ev"],
-                 "tipos": i["tipos"], "mitre": i["mitre"]}))
+            inc = {"ip": i["ip"], "severidad": i["sev"], "eventos": i["ev"],
+                   "tipos": i["tipos"], "mitre": i["mitre"]}
+            estados.append(alertas.enviar_alerta(inc))
+            if webhook.configurado():
+                webhook.enviar(inc)
     return estados
 
 
@@ -156,16 +159,19 @@ def api_test_alerta():
 @app.route("/api/config")
 def api_config():
     import config as cfg
+    import webhook
     return jsonify({
         "alert_to": cfg.ALERT_TO,
         "smtp_ok": alertas._configurado(),
         "umbrales": motor.UMBRALES,
         "servidores": list(getattr(__import__("motor_vivo"), "SERVIDORES", [])),
+        "webhook_ok": webhook.configurado(),
     })
 
 
 @app.route("/api/config", methods=["POST"])
 def api_config_set():
+    import webhook
     d = request.get_json(force=True, silent=True) or {}
     for k, v in (d.get("umbrales") or {}).items():
         if k in motor.UMBRALES:
@@ -173,7 +179,17 @@ def api_config_set():
                 motor.UMBRALES[k] = int(v)
             except Exception:
                 pass
-    return jsonify({"ok": True, "umbrales": motor.UMBRALES})
+    if "webhook_url" in d:
+        webhook.set_url(d.get("webhook_url") or "")
+    return jsonify({"ok": True, "umbrales": motor.UMBRALES, "webhook_ok": webhook.configurado()})
+
+
+@app.route("/api/webhook/test")
+def api_webhook_test():
+    import webhook
+    estado = webhook.enviar({"ip": "203.0.113.200", "pais": "Prueba", "severidad": "Crítica",
+        "eventos": 40, "tipos": ["Prueba de webhook"], "mitre": "T1110"}, forzar=True)
+    return jsonify(estado)
 
 
 @app.route("/informe")
