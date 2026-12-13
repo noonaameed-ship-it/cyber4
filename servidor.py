@@ -1,0 +1,197 @@
+# -*- coding: utf-8 -*-
+"""
+Cyber4 · servidor local con monitoreo en vivo
+==============================================
+Un comando levanta el dashboard SOC y lo abre solo en el navegador.
+
+Por defecto arranca en MODO VIVO: un motor de tráfico sintético alimenta el
+panel en tiempo real (eventos, incidentes y alertas en directo), como si
+estuviera monitoreando un servidor web. También puedes subir tu propio log
+para analizarlo de forma estática.
+
+Uso:  python3 servidor.py        ->  abre http://127.0.0.1:8000
+"""
+import os, json, threading, webbrowser
+from flask import Flask, request, redirect, send_file, Response, jsonify
+import generar_dashboard as gen
+import mitigacion, alertas, reporte, motor
+import pandas as pd
+from motor_vivo import MotorVivo
+
+app = Flask(__name__)
+ESTADO = {"modo": "vivo", "log": None}
+PUERTO = int(os.environ.get("CYBER4_PORT", "8000"))
+VIVO = MotorVivo()
+
+
+def _revisar_alertas(data):
+    """Dispara una alerta por cada incidente crítico nuevo (deduplicado)."""
+    estados = []
+    for i in data.get("incidentes", []):
+        if i.get("sev") == "Crítica":
+            estados.append(alertas.enviar_alerta(
+                {"ip": i["ip"], "severidad": i["sev"], "eventos": i["ev"],
+                 "tipos": i["tipos"], "mitre": i["mitre"]}))
+    return estados
+
+
+def _ejemplos():
+    d = "logs_ejemplo"
+    if not os.path.isdir(d):
+        return []
+    return sorted(f for f in os.listdir(d) if f.endswith(".log"))
+
+
+def _etiqueta_ejemplo(f):
+    import re
+    s = re.sub(r"^\d+_", "", f[:-4]).replace("_", " ")
+    return s[:1].upper() + s[1:]
+
+
+def inyectar(data, live):
+    vivo_on = "on" if ESTADO["modo"] == "vivo" else ""
+    arch_on = "on" if ESTADO["modo"] == "archivo" else ""
+    actual = os.path.basename(ESTADO["log"]) if ESTADO["log"] else ""
+    etiqueta = f"📂 {actual}" if (arch_on and not actual.startswith("_")) else "📂 Subir log"
+    opts = '<option value="">Logs de ejemplo…</option>' + "".join(
+        f'<option value="{f}" {"selected" if f==actual else ""}>{_etiqueta_ejemplo(f)}</option>'
+        for f in _ejemplos())
+    upload = f"""
+      <div class="seg">
+        <a class="segbtn {vivo_on}" href="/vivo">● En vivo</a>
+        <form method="post" action="/upload" enctype="multipart/form-data" style="margin:0">
+          <label class="segbtn {arch_on}" style="cursor:pointer">{etiqueta}
+            <input type="file" name="log" accept=".log,.txt" style="display:none" onchange="this.form.submit()"></label>
+        </form>
+      </div>
+      <select class="segsel" onchange="if(this.value)location.href='/ejemplo?f='+encodeURIComponent(this.value)">{opts}</select>"""
+    payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    html = gen.PLANTILLA.replace("/*DATA*/", payload)
+    html = html.replace("<!--UPLOAD-->", upload).replace("/*LIVE*/", "true" if live else "false")
+    return html
+
+
+@app.route("/")
+def index():
+    if ESTADO["modo"] == "vivo":
+        return Response(inyectar(VIVO.snapshot(), True), mimetype="text/html")
+    return Response(inyectar(gen.recolectar(ESTADO["log"]), False), mimetype="text/html")
+
+
+@app.route("/api/live")
+def api_live():
+    data = VIVO.snapshot()
+    data["alertas"] = _revisar_alertas(data)   # correo ante incidentes críticos
+    return jsonify(data)
+
+
+@app.route("/api/bloquear")
+def api_bloquear():
+    """Mitigación inmediata: bloquea una IP (el motor deja de recibir su tráfico)."""
+    ip = request.args.get("ip", "")
+    if ip:
+        mitigacion.bloquear(ip)
+    return jsonify({"bloqueadas": sorted(mitigacion.BLOQUEADAS)})
+
+
+@app.route("/api/desbloquear")
+def api_desbloquear():
+    ip = request.args.get("ip", "")
+    if ip:
+        mitigacion.desbloquear(ip)
+    return jsonify({"bloqueadas": sorted(mitigacion.BLOQUEADAS)})
+
+
+@app.route("/api/reglas")
+def api_reglas():
+    """Devuelve las reglas de bloqueo (iptables/nginx/htaccess/fail2ban)."""
+    ips = request.args.getlist("ip") or sorted(mitigacion.BLOQUEADAS)
+    return jsonify(mitigacion.reglas_para(ips))
+
+
+@app.route("/descargar/reglas")
+def descargar_reglas():
+    ips = request.args.getlist("ip") or sorted(mitigacion.BLOQUEADAS)
+    return Response(mitigacion.texto_reglas(ips), mimetype="text/plain",
+                    headers={"Content-Disposition": "attachment; filename=cyber4_reglas_bloqueo.txt"})
+
+
+@app.route("/descargar/informe")
+def descargar_informe():
+    if ESTADO["modo"] == "archivo" and ESTADO["log"]:
+        reporte.generar(ESTADO["log"], salida="informe_cyber4.html")
+    else:
+        df = motor.detectar(pd.DataFrame(list(VIVO.eventos)))
+        reporte.generar(salida="informe_cyber4.html", df=df)
+    return send_file("informe_cyber4.html", as_attachment=True,
+                     download_name="informe_cyber4.html")
+
+
+@app.route("/api/ingest", methods=["POST"])
+def api_ingest():
+    """Los servidores envían aquí sus líneas de log (texto plano o campo 'log')."""
+    texto = request.get_data(as_text=True) or ""
+    if request.form.get("log"):
+        texto = request.form["log"]
+    n = VIVO.ingerir(texto)
+    return jsonify({"recibidas": n})
+
+
+@app.route("/api/test-alerta")
+def api_test_alerta():
+    """Envía una alerta de prueba para verificar la configuración de correo."""
+    estado = alertas.enviar_alerta({"ip": "203.0.113.200", "severidad": "Crítica",
+        "eventos": 40, "tipos": ["Prueba de alerta"], "mitre": "T1110"})
+    return jsonify(estado)
+
+
+@app.route("/upload", methods=["POST"])
+def upload():
+    f = request.files.get("log")
+    if f and f.filename:
+        os.makedirs("datos", exist_ok=True)
+        ruta = os.path.join("datos", "_subido.log")
+        f.save(ruta)
+        ESTADO["modo"] = "archivo"
+        ESTADO["log"] = ruta
+    return redirect("/")
+
+
+@app.route("/vivo")
+def vivo():
+    ESTADO["modo"] = "vivo"
+    return redirect("/")
+
+
+@app.route("/ejemplo")
+def ejemplo():
+    """Carga un log de ejemplo del portal con un clic."""
+    f = os.path.basename(request.args.get("f", ""))
+    ruta = os.path.join("logs_ejemplo", f)
+    if f.endswith(".log") and os.path.exists(ruta):
+        ESTADO["modo"] = "archivo"
+        ESTADO["log"] = ruta
+    return redirect("/")
+
+
+@app.route("/echarts.min.js")
+def echarts():
+    return send_file("echarts.min.js")
+
+
+def abrir():
+    webbrowser.open(f"http://127.0.0.1:{PUERTO}")
+
+
+if __name__ == "__main__":
+    if not os.path.exists("datos/access_demo.log"):
+        print("Generando dataset de ejemplo...")
+        os.system("python3 generar_dataset.py")
+    VIVO.iniciar()
+    print("=" * 54)
+    print(" 🛡️  Cyber4 · SOC en vivo")
+    print(f" Abriendo en  http://127.0.0.1:{PUERTO}")
+    print(" Monitoreo en tiempo real activo · Ctrl+C para detener")
+    print("=" * 54)
+    threading.Timer(1.2, abrir).start()
+    app.run(port=PUERTO, debug=False, threaded=True)

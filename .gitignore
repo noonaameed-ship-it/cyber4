@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Datos generados / sensibles
+datos/
+*.db
+*.sqlite
+*.sqlite3
+alertas.log
+informe_cyber4.html
+cyber4_reglas_bloqueo.txt
+
+# Config con credenciales (no subir secretos)
+# config.py   <-- descomenta si guardas credenciales reales aquí
+
+# SO / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Temporales
+*.tmp
+*.log
+!logs_ejemplo/*.log
