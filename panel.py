@@ -166,6 +166,15 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:60;bac
 body.alert .scanbar{background:linear-gradient(90deg,transparent,var(--red),transparent);opacity:1}
 body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:55;box-shadow:inset 0 0 130px -42px var(--red);animation:alertp 1.9s ease-in-out infinite}
 @keyframes alertp{0%,100%{opacity:.22}50%{opacity:.68}}
+/* radar sweep en el mapa */
+.mapradar{position:absolute;left:0;right:0;top:48px;bottom:54px;pointer-events:none;overflow:hidden;z-index:2}
+.mapradar span{position:absolute;left:18%;top:70%;width:260%;height:260%;transform-origin:0 0;background:conic-gradient(from 0deg,rgba(79,217,255,.16),rgba(79,217,255,.02) 46deg,transparent 60deg);animation:sweep 4s linear infinite;mix-blend-mode:screen}
+@keyframes sweep{to{transform:rotate(360deg)}}
+/* entrada escalonada de tarjetas */
+.sec.on .bento>.card{animation:cardin .5s ease both}
+.sec.on .bento>.card:nth-child(1){animation-delay:.02s}.sec.on .bento>.card:nth-child(2){animation-delay:.06s}.sec.on .bento>.card:nth-child(3){animation-delay:.10s}.sec.on .bento>.card:nth-child(4){animation-delay:.14s}.sec.on .bento>.card:nth-child(5){animation-delay:.18s}.sec.on .bento>.card:nth-child(n+6){animation-delay:.22s}
+@keyframes cardin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.kpi:hover::after{box-shadow:0 0 60px -18px var(--kc,var(--acc))}
 </style></head><body>
 <div id=boot><pre id=bootln></pre></div>
 <aside class=side>
@@ -197,6 +206,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
       <div class=chip>⚡ <b><span id=cEps>0</span>/s</b></div>
       <div class=chip>Nivel <b id=cLevel>—</b></div>
       <div class=live><span class=pulse></span>EN VIVO</div>
+      <button class=tbtn onclick="toggleFs()" title="Pantalla completa (war-room)">⛶</button>
       <button class=tbtn id=palBtn onclick="cyclePal()" title="Cambiar paleta">◑</button>
       <button class=tbtn id=themeBtn onclick="toggleTheme()" title="Tema">☾</button>
     </div>
@@ -220,7 +230,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
     </section>
     <section class=sec id=s_mapa>
       <div class="card pad0"><div style="padding:15px 18px 4px"><h3 style=margin:0>Mapa mundial de amenazas · origen de los ataques → Lima</h3></div>
-        <div class="ch big" id=cMapa></div>
+        <div class="ch big" id=cMapa></div><div class=mapradar><span></span></div>
         <div class=legend style="padding:0 18px 15px"><span><span class=dot style="background:var(--acc)"></span>Nuestra sede (Lima)</span><span><span class=dot style="background:#ff5d6e"></span>Crítica</span><span><span class=dot style="background:#ffb340"></span>Alta</span><span><span class=dot style="background:#5b9bff"></span>Media / Baja</span></div></div>
     </section>
     <section class=sec id=s_web>
@@ -365,6 +375,7 @@ function applyTheme(t){const light=t==='light';document.documentElement.setAttri
   const b=ce('themeBtn');if(b)b.textContent=light?'☀':'☾';try{localStorage.setItem('c4theme',light?'light':'dark')}catch(e){}
   Object.values(C).forEach(c=>{try{c.dispose()}catch(e){}});C={};mapReady=false;render();if(cur==='mapa')setTimeout(initMapa,20);}
 function toggleTheme(){applyTheme(document.documentElement.getAttribute('data-theme')==='light'?'dark':'light');}
+function toggleFs(){try{if(document.fullscreenElement){document.exitFullscreen();}else{document.documentElement.requestFullscreen();}}catch(e){}}
 (function(){let t='dark';try{t=localStorage.getItem('c4theme')||'dark'}catch(e){}document.documentElement.setAttribute('data-theme',t);const b=ce('themeBtn');if(b)b.textContent=t==='light'?'☀':'☾';})();
 /* ticker de amenazas */
 function ticker(inc,ipP){const el=ce('tickerIn');if(!el)return;
