@@ -94,9 +94,11 @@ main{flex:1;min-width:0;display:flex;flex-direction:column;height:100vh;overflow
 .live{display:flex;align-items:center;gap:7px;color:var(--grn);font-size:11.5px;font-weight:700;letter-spacing:.4px}
 .pulse{width:8px;height:8px;border-radius:50%;background:var(--grn);box-shadow:0 0 0 0 rgba(52,211,153,.6);animation:pl 1.5s infinite}
 @keyframes pl{0%{box-shadow:0 0 0 0 rgba(52,211,153,.5)}70%{box-shadow:0 0 0 7px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
-.tbtn{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--mut);cursor:pointer;font-size:15px;display:grid;place-items:center}
-.tbtn:hover{color:var(--ink)}
+.tbtn{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--mut);cursor:pointer;display:grid;place-items:center;transition:.15s}
+.tbtn:hover{color:var(--ink);border-color:var(--line2)}
 .tbtn.on{color:#04121a;background:var(--acc);border-color:var(--acc)}
+.tbtn svg,.chip svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.chip svg{color:var(--acc);opacity:.9}
 .scroll{flex:1;overflow:auto;padding:22px 26px}
 .sec{display:none}.sec.on{display:block;animation:fade .32s ease}
 @keyframes fade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -163,7 +165,7 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:60;bac
 .cl.atk{text-shadow:0 0 10px rgba(255,93,110,.35)}
 /* ticker de amenazas */
 .ticker{height:32px;display:flex;align-items:center;overflow:hidden;background:var(--bg2);border-bottom:1px solid var(--line);position:relative}
-.ticker::before{content:"◉ LIVE FEED";position:absolute;left:0;top:0;bottom:0;display:flex;align-items:center;padding:0 14px;background:var(--bg2);color:var(--red);font:700 10.5px/1 'JetBrains Mono',ui-monospace,monospace;letter-spacing:1.3px;z-index:2;border-right:1px solid var(--line)}
+.ticker::before{content:"LIVE FEED";position:absolute;left:0;top:0;bottom:0;display:flex;align-items:center;padding:0 14px;background:var(--bg2);color:var(--red);font:700 10.5px/1 'JetBrains Mono',ui-monospace,monospace;letter-spacing:1.3px;z-index:2;border-right:1px solid var(--line)}
 .ticker .in{display:inline-flex;gap:30px;white-space:nowrap;padding-left:120px;animation:tick 34s linear infinite;font:12px/1 'JetBrains Mono',ui-monospace,monospace;color:var(--ink2)}
 .ticker .in:hover{animation-play-state:paused}
 @keyframes tick{from{transform:translateX(50%)}to{transform:translateX(-100%)}}
@@ -228,17 +230,17 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
     <h1 id=secTitle>Resumen</h1><span class=crumb>· SOC Cyber4</span>
     <div class=search><svg width=15 height=15 viewBox="0 0 24 24" fill=none stroke="var(--mut)" stroke-width=2><circle cx=11 cy=11 r=7 /><path d="M21 21l-4-4" /></svg><input id=q placeholder="Buscar IP o técnica…" oninput="render()"></div>
     <div class=chipbar>
-      <div class=chip>🕑 <b id=cClock>--:--:--</b></div>
-      <div class=chip>⚡ <b><span id=cEps>0</span>/s</b></div>
+      <div class=chip><svg viewBox="0 0 24 24"><circle cx=12 cy=12 r=9 /><path d="M12 7v5l3 2" /></svg><b id=cClock>--:--:--</b></div>
+      <div class=chip><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg><b><span id=cEps>0</span>/s</b></div>
       <div class=chip>Nivel <b id=cLevel>—</b></div>
       <div class=live><span class=pulse></span>EN VIVO</div>
-      <button class=tbtn id=sndBtn onclick="toggleSnd()" title="Sonido de alerta ante críticos">🔕</button>
-      <button class=tbtn onclick="window.open('/informe?print=1','_blank')" title="Exportar informe a PDF">⎙</button>
-      <button class=tbtn onclick="location.href='/descargar/informe'" title="Descargar informe (HTML)">⬇</button>
-      <button class=tbtn id=presoBtn onclick="togglePreso()" title="Modo presentación (rota vistas solo)">▶</button>
-      <button class=tbtn onclick="toggleFs()" title="Pantalla completa (war-room)">⛶</button>
-      <button class=tbtn id=palBtn onclick="cyclePal()" title="Cambiar paleta">◑</button>
-      <button class=tbtn id=themeBtn onclick="toggleTheme()" title="Tema">☾</button>
+      <button class=tbtn id=sndBtn onclick="toggleSnd()" title="Sonido de alerta ante críticos"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" /></svg></button>
+      <button class=tbtn onclick="window.open('/informe?print=1','_blank')" title="Exportar informe a PDF"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4v-6h16v6h-2M8 14h8v7H8z" /></svg></button>
+      <button class=tbtn onclick="location.href='/descargar/informe'" title="Descargar informe (HTML)"><svg viewBox="0 0 24 24"><path d="M12 3v12M8 11l4 4 4-4M4 19h16" /></svg></button>
+      <button class=tbtn id=presoBtn onclick="togglePreso()" title="Modo presentación (rota vistas solo)"><svg viewBox="0 0 24 24"><rect x=3 y=4 width=18 height=12 rx=1.5 /><path d="M8 20h8M12 16v4" /></svg></button>
+      <button class=tbtn onclick="toggleFs()" title="Pantalla completa (war-room)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg></button>
+      <button class=tbtn id=palBtn onclick="cyclePal()" title="Cambiar paleta"><svg viewBox="0 0 24 24"><circle cx=12 cy=12 r=9 /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke=none /></svg></button>
+      <button class=tbtn id=themeBtn onclick="toggleTheme()" title="Tema"><svg viewBox="0 0 24 24"><path d="M21 12.8A8 8 0 1 1 11.2 3a6.5 6.5 0 0 0 9.8 9.8z" /></svg></button>
     </div>
     <div class=scanbar></div>
   </div>
@@ -265,7 +267,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
     </section>
     <section class=sec id=s_web>
       <div class=bento>
-        <div class="card col12"><h3>Topología de ataque · tráfico en tiempo real <button onclick="replay()" style="float:right;background:var(--panel2);color:var(--acc);border:1px solid var(--line2);border-radius:8px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;text-transform:none;letter-spacing:0">▶ Replay del ataque</button></h3><div id=topo></div></div>
+        <div class="card col12"><h3>Topología de ataque · tráfico en tiempo real <button onclick="replay()" style="float:right;background:var(--panel2);color:var(--acc);border:1px solid var(--line2);border-radius:8px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;text-transform:none;letter-spacing:0;display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" width=13 height=13 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d="M3 12a9 9 0 1 0 3-6.7M3 4v4h4" /></svg>Replay del ataque</button></h3><div id=topo></div></div>
         <div class="card col12"><h3>Incidentes</h3><div id=incWeb style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px"></div></div>
         <div class="card col12"><h3>Activos monitoreados</h3><div id=actBox style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px"></div></div>
       </div>
@@ -276,7 +278,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
     <section class=sec id=s_historial>
       <div class=card><h3>Historial de incidentes <span id=histDest class=tag style=margin-left:8px>—</span></h3>
         <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">
-          <button onclick="histSave()" style="background:var(--acc);color:#04121a;border:0;border-radius:9px;padding:9px 16px;font-weight:700;font-size:13px;cursor:pointer">💾 Guardar snapshot actual</button>
+          <button onclick="histSave()" style="background:var(--acc);color:#04121a;border:0;border-radius:9px;padding:9px 16px;font-weight:700;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:7px"><svg viewBox="0 0 24 24" width=14 height=14 fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d="M5 3h11l3 3v15H5z" /><path d="M8 3v5h7M8 14h8v7H8z" /></svg>Guardar snapshot actual</button>
           <span id=histMsg style="color:var(--mut);font-size:12px"></span></div>
         <table class=tbl><thead><tr><th>Fecha</th><th>Origen</th><th>Severidad</th><th>Eventos</th><th>Técnica</th><th>Fuente</th></tr></thead><tbody id=histBody></tbody></table>
       </div>
@@ -293,7 +295,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
       <div class=bento>
         <div class="card col6"><h3>Alertas por correo</h3>
           <div id=cfgAlert style="font-size:13px;color:var(--ink2);line-height:1.8"></div>
-          <div style="margin-top:12px"><button onclick="testAlert()" style="background:var(--acc);color:#04121a;border:0;border-radius:9px;padding:9px 16px;font-weight:700;font-size:13px;cursor:pointer">🔔 Enviar alerta de prueba</button> <span id=cfgAlertMsg style="color:var(--mut);font-size:12px;margin-left:8px"></span></div></div>
+          <div style="margin-top:12px"><button onclick="testAlert()" style="background:var(--acc);color:#04121a;border:0;border-radius:9px;padding:9px 16px;font-weight:700;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:7px"><svg viewBox="0 0 24 24" width=14 height=14 fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" /></svg>Enviar alerta de prueba</button> <span id=cfgAlertMsg style="color:var(--mut);font-size:12px;margin-left:8px"></span></div></div>
         <div class="card col6"><h3>Umbrales de detección</h3>
           <div id=cfgUmbrales></div>
           <div style="margin-top:10px"><button onclick="saveCfg()" style="background:var(--acc);color:#04121a;border:0;border-radius:9px;padding:9px 16px;font-weight:700;font-size:13px;cursor:pointer">Guardar cambios</button> <span id=cfgMsg style="color:var(--grn);font-size:12px;margin-left:8px"></span></div></div>
@@ -303,10 +305,10 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
     <section class=sec id=s_pipe>
       <div class=card><h3>Cómo funciona Cyber4 · del log a la respuesta</h3>
         <div class=pipe>
-          <div class=stage><div class=e><svg viewBox="0 0 24 24"><path d="M12 3v12M8 11l4 4 4-4M5 21h14" /></svg></div><h4>1 · Ingesta</h4><p>Lee los logs (web o IPsec) y ordena cada línea en campos.</p></div><div class=arrow>➜</div>
-          <div class=stage><div class=e><svg viewBox="0 0 24 24"><circle cx=11 cy=11 r=7 /><path d="M21 21l-4-4" /></svg></div><h4>2 · Detección</h4><p>Reglas OWASP + firmas marcan cada evento como normal o ataque.</p></div><div class=arrow>➜</div>
-          <div class=stage><div class=e><svg viewBox="0 0 24 24"><circle cx=12 cy=12 r=3 /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" /></svg></div><h4>3 · IA</h4><p>Isolation Forest confirma las IPs con comportamiento anómalo.</p></div><div class=arrow>➜</div>
-          <div class=stage><div class=e><svg viewBox="0 0 24 24"><rect x=3 y=3 width=7 height=7 rx=1.5 /><rect x=14 y=14 width=7 height=7 rx=1.5 /><path d="M10 6.5h6a2 2 0 0 1 2 2V14" /></svg></div><h4>4 · Correlación</h4><p>Agrupa por IP en incidentes con severidad y técnica MITRE.</p></div><div class=arrow>➜</div>
+          <div class=stage><div class=e><svg viewBox="0 0 24 24"><path d="M12 3v12M8 11l4 4 4-4M5 21h14" /></svg></div><h4>1 · Ingesta</h4><p>Lee los logs (web o IPsec) y ordena cada línea en campos.</p></div><div class=arrow><svg viewBox="0 0 24 24" width=20 height=20 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d="M5 12h12M13 6l6 6-6 6" /></svg></div>
+          <div class=stage><div class=e><svg viewBox="0 0 24 24"><circle cx=11 cy=11 r=7 /><path d="M21 21l-4-4" /></svg></div><h4>2 · Detección</h4><p>Reglas OWASP + firmas marcan cada evento como normal o ataque.</p></div><div class=arrow><svg viewBox="0 0 24 24" width=20 height=20 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d="M5 12h12M13 6l6 6-6 6" /></svg></div>
+          <div class=stage><div class=e><svg viewBox="0 0 24 24"><circle cx=12 cy=12 r=3 /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" /></svg></div><h4>3 · IA</h4><p>Isolation Forest confirma las IPs con comportamiento anómalo.</p></div><div class=arrow><svg viewBox="0 0 24 24" width=20 height=20 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d="M5 12h12M13 6l6 6-6 6" /></svg></div>
+          <div class=stage><div class=e><svg viewBox="0 0 24 24"><rect x=3 y=3 width=7 height=7 rx=1.5 /><rect x=14 y=14 width=7 height=7 rx=1.5 /><path d="M10 6.5h6a2 2 0 0 1 2 2V14" /></svg></div><h4>4 · Correlación</h4><p>Agrupa por IP en incidentes con severidad y técnica MITRE.</p></div><div class=arrow><svg viewBox="0 0 24 24" width=20 height=20 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d="M5 12h12M13 6l6 6-6 6" /></svg></div>
           <div class=stage><div class=e><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z" /><path d="M9 12l2 2 4-4" /></svg></div><h4>5 · Respuesta</h4><p>Alerta, bloquea la IP y genera reglas de firewall.</p></div>
         </div></div>
     </section>
@@ -334,7 +336,7 @@ function go(s){cur=s;
   render(); setTimeout(()=>Object.values(C).forEach(c=>{try{c.resize()}catch(e){}}),60);}
 /* sonido de alerta */
 let sndOn=false,ac=null;
-function toggleSnd(){sndOn=!sndOn;const b=ce('sndBtn');if(b){b.classList.toggle('on',sndOn);b.textContent=sndOn?'🔔':'🔕';}
+function toggleSnd(){sndOn=!sndOn;const b=ce('sndBtn');if(b)b.classList.toggle('on',sndOn);
   if(sndOn){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();beep(880,.08);}catch(e){}}}
 function beep(f,d){if(!ac||!sndOn)return;const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.0001,ac.currentTime);g.gain.exponentialRampToValueAtTime(.25,ac.currentTime+.01);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.start();o.stop(ac.currentTime+d);}
 function alarma(){beep(1040,.12);setTimeout(()=>beep(760,.16),140);}
@@ -342,7 +344,7 @@ function alarma(){beep(1040,.12);setTimeout(()=>beep(760,.16),140);}
 function cfgLoad(){fetch('/api/config').then(r=>r.json()).then(c=>{
   ce('cfgAlert').innerHTML=`Destino de alertas: <b class=mono>${esc(c.alert_to)}</b><br>Estado SMTP: ${c.smtp_ok?'<span style=color:var(--grn)>configurado ✓</span>':'<span style=color:var(--amb)>sin configurar · se registra en alertas.log</span>'}`;
   ce('cfgUmbrales').innerHTML=Object.entries(c.umbrales||{}).map(([k,v])=>`<label style="display:flex;justify-content:space-between;align-items:center;margin:9px 0;font-size:13px"><span style=color:var(--ink2)>${esc(k)}</span><input data-k="${k}" value="${v}" style="width:90px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;color:var(--ink);font-family:ui-monospace,monospace"></label>`).join('');
-  ce('cfgServers').innerHTML=(c.servidores||[]).map(s=>`<span class=tag style="font-size:13px;padding:5px 11px">🖥 ${esc(s)}</span>`).join('');});}
+  ce('cfgServers').innerHTML=(c.servidores||[]).map(s=>`<span class=tag style="font-size:13px;padding:5px 11px;display:inline-flex;align-items:center;gap:6px"><svg viewBox='0 0 24 24' width=13 height=13 fill=none stroke=currentColor stroke-width=1.8 stroke-linecap=round stroke-linejoin=round><rect x=3 y=4 width=18 height=6 rx=1.5 /><rect x=3 y=14 width=18 height=6 rx=1.5 /><path d='M7 7h.01M7 17h.01' /></svg>${esc(s)}</span>`).join('');});}
 function saveCfg(){const u={};document.querySelectorAll('#cfgUmbrales input').forEach(i=>u[i.dataset.k]=i.value);
   fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({umbrales:u})}).then(r=>r.json()).then(()=>{ce('cfgMsg').textContent='Guardado ✓';setTimeout(()=>ce('cfgMsg').textContent='',2500);});}
 function testAlert(){ce('cfgAlertMsg').textContent='Enviando…';fetch('/api/test-alerta').then(r=>r.json()).then(d=>{ce('cfgAlertMsg').textContent='Listo — revisa tu correo o alertas.log';}).catch(()=>ce('cfgAlertMsg').textContent='Error');}
@@ -438,7 +440,7 @@ function actBox(act){ce('actBox').innerHTML=(act||[]).map(a=>{const col=a.estado
 function consola(feed){const b=ce('consoleBox');if(!b)return;const keys=new Set();
   b.innerHTML=(feed||[]).map(f=>{const k=f.hora+f.ip+f.ruta;keys.add(k);const nw=!lastKeys.has(k);
    return `<div class="cl ${f.cat==='ataque'?'atk':'ok'} ${nw?'in':''}"><span class=t>${esc(f.hora)}</span> <span class=ip>${esc(f.ip)}</span> ${esc(f.metodo)} ${esc(f.ruta)} <span class=b>${f.codigo}</span></div>`;}).join('')+'<div class=cl style=margin-top:6px><span class=t>cyber4@soc</span>:~$ <span class=cur2>▍</span></div>';lastKeys=keys;}
-function mitre(mx){ce('mitreBox').innerHTML=(mx||[]).map(m=>`<div class="mcell ${m.observado?'on':''}"><div class=tac>${esc(m.tactica)}</div><div class=tec>${esc(m.tecnica)}</div><div>${esc(m.nombre)}</div><div class=d>${esc(m.desc)}</div><div style=margin-top:8px><span class=pill style="background:${m.observado?'rgba(255,93,110,.15)':'rgba(124,135,152,.12)'};color:${m.observado?'#ff5d6e':'#7c8798'}">${m.observado?'● Detectada':'○ Sin señales'}</span></div></div>`).join('<div class=kcarrow>➜</div>');}
+function mitre(mx){ce('mitreBox').innerHTML=(mx||[]).map(m=>`<div class="mcell ${m.observado?'on':''}"><div class=tac>${esc(m.tactica)}</div><div class=tec>${esc(m.tecnica)}</div><div>${esc(m.nombre)}</div><div class=d>${esc(m.desc)}</div><div style=margin-top:8px><span class=pill style="background:${m.observado?'rgba(255,93,110,.15)':'rgba(124,135,152,.12)'};color:${m.observado?'#ff5d6e':'#7c8798'}">${m.observado?'● Detectada':'○ Sin señales'}</span></div></div>`).join('<div class=kcarrow><svg viewBox=\'0 0 24 24\' width=16 height=16 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d=\'M5 12h12M13 6l6 6-6 6\' /></svg></div>');}
 function topo(w){
   const act=w.activos&&w.activos.length?w.activos:[{nombre:'web-01',estado:'OK'},{nombre:'web-02',estado:'OK'},{nombre:'api-01',estado:'OK'},{nombre:'tienda-01',estado:'OK'}];
   const bloq=w.bloqueadas||[],atks=(w.incidentes||[]).slice(0,4);
@@ -461,7 +463,7 @@ function topo(w){
     pkts+=pk(id,c,3,2.4);});
   atks.forEach((it,k)=>{const c=SEV[it.sev]||'#ff5d6e',x=150+k*150,y=476,bl=bloq.includes(it.ip),id='pa'+k;
     paths+=`<path id=${id} d="M${x} ${y-16} Q ${x} 330 340 202" stroke="${bl?'#55627a':c}" stroke-width=1.3 fill=none opacity=.32 stroke-dasharray="5 6" />`;
-    nodes+=`<g class=atkn style="animation-delay:${(k*0.45).toFixed(2)}s"><polygon points="${x},${y-16} ${x+13},${y+9} ${x-13},${y+9}" fill="${c}22" stroke="${c}" stroke-width=1.7 /><text x=${x} y=${y+7} font-size=14 font-weight=700 text-anchor=middle fill="${c}">!</text><text x=${x} y=${y+28} fill="${c}" font-size=12.5 text-anchor=middle>${esc(it.ip)}</text>${bl?`<text x=${x} y=${y-22} font-size=13 text-anchor=middle>🔒</text>`:''}</g>`;
+    nodes+=`<g class=atkn style="animation-delay:${(k*0.45).toFixed(2)}s"><polygon points="${x},${y-16} ${x+13},${y+9} ${x-13},${y+9}" fill="${c}22" stroke="${c}" stroke-width=1.7 /><text x=${x} y=${y+7} font-size=14 font-weight=700 text-anchor=middle fill="${c}">!</text><text x=${x} y=${y+28} fill="${c}" font-size=12.5 text-anchor=middle>${esc(it.ip)}</text>${bl?`<g transform="translate(${x-6} ${y-32})"><rect x=0 y=5 width=12 height=8 rx=1.6 fill=none stroke=#55627a stroke-width=1.4 /><path d="M3 5V3.5a3 3 0 0 1 6 0V5" fill=none stroke=#55627a stroke-width=1.4 /></g>`:''}</g>`;
     pkts+= bl? pkStop(id,c,2,1.8) : pk(id,c,3,1.8);});
   const defs=`<defs><filter id=glow x=-60% y=-60% width=220% height=220%><feGaussianBlur stdDeviation=2.6 result=b /><feMerge><feMergeNode in=b /><feMergeNode in=SourceGraphic /></feMerge></filter><filter id=soft x=-40% y=-40% width=180% height=180%><feDropShadow dx=0 dy=3 stdDeviation=6 flood-color=#000 flood-opacity=.5 /></filter><linearGradient id=fwg x1=0 y1=0 x2=1 y2=1><stop offset=0 stop-color=#12324a /><stop offset=1 stop-color=#0c1623 /></linearGradient></defs>`;
   ce('topo').innerHTML=`<svg viewBox="0 0 1000 520" style=width:100%;height:auto>${defs}
@@ -472,7 +474,7 @@ function topo(w){
    <circle cx=600 cy=${Y} r=9 fill=var(--acc) filter=url(#glow) /><text x=600 y=${Y-20} fill=var(--mut) font-size=12 text-anchor=middle>switch</text>
    ${nodes}${pk('pin','#5b9bff',4,1.7)}${pk('pfw',CV('--acc'),4,1.7)}${pkts}
   </svg>
-  <div class=legend style="font-size:13px;gap:20px;margin-top:4px"><span><span class=dot style=background:#5b9bff></span>Tráfico entrante</span><span><span class=dot style=background:#34d399></span>Servidor sano</span><span><span class=dot style=background:#ff5d6e></span>Bajo ataque</span><span>🔒 IP bloqueada</span></div>`;}
+  <div class=legend style="font-size:13px;gap:20px;margin-top:4px"><span><span class=dot style=background:#5b9bff></span>Tráfico entrante</span><span><span class=dot style=background:#34d399></span>Servidor sano</span><span><span class=dot style=background:#ff5d6e></span>Bajo ataque</span><span><svg viewBox='0 0 24 24' width=12 height=12 style=vertical-align:-1px fill=none stroke=#55627a stroke-width=2><rect x=5 y=11 width=14 height=9 rx=2 /><path d='M8 11V7a4 4 0 0 1 8 0v4' /></svg> IP bloqueada</span></div>`;}
 function initMapa(){if(mapReady){updateMapa();return;}fetch('/world.json').then(r=>r.json()).then(wj=>{echarts.registerMap('world',wj);C.cMapa=echarts.init(ce('cMapa'));
    C.cMapa.setOption({backgroundColor:'transparent',geo:{map:'world',roam:true,zoom:1.2,center:[-30,20],silent:true,itemStyle:{areaColor:CV('--panel2'),borderColor:CV('--line2'),borderWidth:.6},emphasis:{disabled:true}},
     series:[{name:'arc',type:'lines',coordinateSystem:'geo',zlevel:2,effect:{show:true,period:5,trailLength:.6,symbol:'circle',symbolSize:3.4,color:CV('--ink')},lineStyle:{width:1,opacity:.5,curveness:.3},blendMode:'lighter',data:[]},
@@ -485,7 +487,7 @@ function updateMapa(){if(!mapReady||!D||!C.cMapa)return;const sede=D.sede,geo=D.
    {name:'atk',data:geo.map(g=>({name:(FLAG[g.pais]||'')+' '+g.pais+' · '+g.ip,value:[g.lon,g.lat,g.eventos],itemStyle:{color:SEV[g.sev]||'#5b9bff'}}))},
    {name:'sede',data:[{name:sede.nombre,value:[sede.lon,sede.lat]}]}]});}
 function applyTheme(t){const light=t==='light';document.documentElement.setAttribute('data-theme',light?'light':'dark');
-  const b=ce('themeBtn');if(b)b.textContent=light?'☀':'☾';try{localStorage.setItem('c4theme',light?'light':'dark')}catch(e){}
+  const b=ce('themeBtn');if(b)b.innerHTML=light?`<svg viewBox=\'0 0 24 24\' fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><circle cx=12 cy=12 r=4.2 /><path d=\'M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19\' /></svg>`:`<svg viewBox=\'0 0 24 24\' fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d=\'M21 12.8A8 8 0 1 1 11.2 3a6.5 6.5 0 0 0 9.8 9.8z\' /></svg>`;try{localStorage.setItem('c4theme',light?'light':'dark')}catch(e){}
   Object.values(C).forEach(c=>{try{c.dispose()}catch(e){}});C={};mapReady=false;render();if(cur==='mapa')setTimeout(initMapa,20);}
 function toggleTheme(){applyTheme(document.documentElement.getAttribute('data-theme')==='light'?'dark':'light');}
 function toggleFs(){try{if(document.fullscreenElement){document.exitFullscreen();}else{document.documentElement.requestFullscreen();}}catch(e){}}
@@ -496,10 +498,10 @@ function openInc(idx){const i=D.web.incidentes[idx];if(!i)return;const col=SEV[i
   const recs=(i.recs||(i.rec?[i.rec]:[])).map(r=>`<li>${esc(r)}</li>`).join('');
   const ev=(i.evidencia||[]).slice(0,12).map(e=>`<tr><td style=color:var(--mut)>${esc(e.fecha||e.tiempo||'')}</td><td class=mono>${esc(e.metodo||'')}</td><td class=mono style=color:var(--ink)>${esc(e.ruta||e.mensaje||'')}</td><td class=mono>${esc(e.codigo||'')}</td></tr>`).join('');
   const bl=(D.web.bloqueadas||[]).includes(i.ip),p=ipP[i.ip]||'';
-  ce('mcard').innerHTML=`<span class=x onclick="closeMod()">✕</span>
-    <h2>${FLAG[p]||'🖧'} <span class=mono>${esc(i.ip)}</span> <span class=pill style="background:${col}22;color:${col};margin-left:6px">${esc(i.sev)}</span></h2>
+  ce('mcard').innerHTML=`<span class=x onclick="closeMod()"><svg viewBox='0 0 24 24' width=18 height=18 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round><path d='M6 6l12 12M18 6L6 18' /></svg></span>
+    <h2>${FLAG[p]||'<svg viewBox=\'0 0 24 24\' width=17 height=17 style=vertical-align:-2px fill=none stroke=currentColor stroke-width=1.8 stroke-linecap=round stroke-linejoin=round><circle cx=12 cy=12 r=9 /><path d=\'M3 12h18M12 3c2.6 2.4 4 5.6 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.6-4-9s1.4-6.6 4-9z\' /></svg>'} <span class=mono>${esc(i.ip)}</span> <span class=pill style="background:${col}22;color:${col};margin-left:6px">${esc(i.sev)}</span></h2>
     <div style=color:var(--mut);font-size:12.5px>${i.ev} eventos · ${esc((i.tipos||[]).join(', '))} · confianza ${esc(i.conf)} · servidor ${esc(i.servidor||'—')} · ${esc(p||'')}</div>
-    <div class=actbtns><button class="ab block ${bl?'done':''}" onclick="blockInc('${i.ip}')">${bl?'✓ IP bloqueada':'⛔ Bloquear esta IP'}</button><button class="ab rules" onclick="location.href='/descargar/reglas?ip=${encodeURIComponent(i.ip)}'">⬇ Reglas de bloqueo</button></div>
+    <div class=actbtns><button class="ab block ${bl?'done':''}" onclick="blockInc('${i.ip}')">${bl?'IP bloqueada':'Bloquear esta IP'}</button><button class="ab rules" onclick="location.href='/descargar/reglas?ip=${encodeURIComponent(i.ip)}'">Reglas de bloqueo</button></div>
     <h4>Técnicas MITRE ATT&CK</h4>${tec||'<span style=color:var(--mut)>—</span>'}
     <h4>Recomendaciones de mitigación</h4><ul style=margin:2px 0 6px 18px;font-size:13px>${recs||'<li>Revisar la actividad de la IP.</li>'}</ul>
     <h4>Evidencia (peticiones que dispararon la alerta)</h4><table class=tbl><thead><tr><th>Fecha</th><th>Método</th><th>Ruta</th><th>Cód</th></tr></thead><tbody>${ev}</tbody></table>`;
@@ -510,8 +512,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMod();});
 let presento=false,presoT=null,presoI=0;const PRESO=['mapa','web','consola','resumen','mitre'];
 function presoStep(){if(!presento)return;go(PRESO[presoI%PRESO.length]);presoI++;presoT=setTimeout(presoStep,8000);}
 function togglePreso(){presento=!presento;const b=ce('presoBtn');if(b)b.classList.toggle('on',presento);
-  if(presento){b.textContent='⏸';presoI=0;presoStep();}else{b.textContent='▶';clearTimeout(presoT);}}
-(function(){let t='dark';try{t=localStorage.getItem('c4theme')||'dark'}catch(e){}document.documentElement.setAttribute('data-theme',t);const b=ce('themeBtn');if(b)b.textContent=t==='light'?'☀':'☾';})();
+  if(presento){b.innerHTML=`<svg viewBox=\'0 0 24 24\' fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><rect x=6 y=5 width=4 height=14 rx=1 /><rect x=14 y=5 width=4 height=14 rx=1 /></svg>`;presoI=0;presoStep();}else{b.innerHTML=`<svg viewBox=\'0 0 24 24\' fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><rect x=3 y=4 width=18 height=12 rx=1.5 /><path d=\'M8 20h8M12 16v4\' /></svg>`;clearTimeout(presoT);}}
+(function(){let t='dark';try{t=localStorage.getItem('c4theme')||'dark'}catch(e){}document.documentElement.setAttribute('data-theme',t);const b=ce('themeBtn');if(b)b.innerHTML=t==='light'?`<svg viewBox=\'0 0 24 24\' fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><circle cx=12 cy=12 r=4.2 /><path d=\'M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19\' /></svg>`:`<svg viewBox=\'0 0 24 24\' fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d=\'M21 12.8A8 8 0 1 1 11.2 3a6.5 6.5 0 0 0 9.8 9.8z\' /></svg>`;})();
 /* ticker de amenazas */
 function ticker(inc,ipP){const el=ce('tickerIn');if(!el)return;
   const items=(inc||[]).slice(0,14).map(i=>`<span class="ev ${i.sev==='Crítica'?'c':''}">${FLAG[ipP[i.ip]]||'🌐'} <b>${esc(i.ip)}</b> · ${esc((i.tipos||[])[0]||'evento')} · ${esc(i.mitre)} · ${esc(ipP[i.ip]||'—')}</span>`);
@@ -644,7 +646,7 @@ footer .sp{margin-left:auto}
       </div>
       <div class=cta>
         <a class=btn href="/app">Abrir la plataforma →</a>
-        <a class="btn ghost" href="#como">▶ Ver cómo funciona</a>
+        <a class="btn ghost" href="#como" style="display:inline-flex;align-items:center;gap:7px"><svg viewBox="0 0 24 24" width=15 height=15 fill=currentColor><path d="M8 5v14l11-7z" /></svg>Ver cómo funciona</a>
       </div>
       <p class=note>Corre en tu laptop, sin enviar datos a la nube. Open source en GitHub.</p>
     </div>
@@ -684,7 +686,7 @@ footer .sp{margin-left:auto}
           </div>
         </div>
       </div>
-      <div class=float>🛡 <b style=color:#ff5d6e>Crítico</b> · 45.141.84.12 · T1190</div>
+      <div class=float style="display:inline-flex;align-items:center;gap:7px"><svg viewBox="0 0 24 24" width=15 height=15 fill=none stroke=#ff5d6e stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /><path d="M12 8v4M12 15.5h.01" /></svg><b style=color:#ff5d6e>Crítico</b> · 45.141.84.12 · T1190</div>
     </div>
   </section>
 
@@ -722,10 +724,10 @@ footer .sp{margin-left:auto}
     <div class=eyebrow>Cómo funciona</div>
     <h2>Del log a la respuesta, en 5 pasos</h2>
     <div class=pipe>
-      <div class=st><b>1 · Ingesta</b><p>Lee y normaliza los logs.</p></div><div class=ar>➜</div>
-      <div class=st><b>2 · Detección</b><p>Reglas OWASP + firmas.</p></div><div class=ar>➜</div>
-      <div class=st><b>3 · IA</b><p>Confirma anomalías.</p></div><div class=ar>➜</div>
-      <div class=st><b>4 · Correlación</b><p>Agrupa en incidentes MITRE.</p></div><div class=ar>➜</div>
+      <div class=st><b>1 · Ingesta</b><p>Lee y normaliza los logs.</p></div><div class=ar><svg viewBox="0 0 24 24" width=18 height=18 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d="M5 12h12M13 6l6 6-6 6" /></svg></div>
+      <div class=st><b>2 · Detección</b><p>Reglas OWASP + firmas.</p></div><div class=ar><svg viewBox="0 0 24 24" width=18 height=18 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d="M5 12h12M13 6l6 6-6 6" /></svg></div>
+      <div class=st><b>3 · IA</b><p>Confirma anomalías.</p></div><div class=ar><svg viewBox="0 0 24 24" width=18 height=18 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d="M5 12h12M13 6l6 6-6 6" /></svg></div>
+      <div class=st><b>4 · Correlación</b><p>Agrupa en incidentes MITRE.</p></div><div class=ar><svg viewBox="0 0 24 24" width=18 height=18 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d="M5 12h12M13 6l6 6-6 6" /></svg></div>
       <div class=st><b>5 · Respuesta</b><p>Alerta, bloquea, reporta.</p></div>
     </div>
   </section>

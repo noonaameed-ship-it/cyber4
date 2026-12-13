@@ -313,24 +313,24 @@ ul{margin:6px 0 2px 18px}li{margin:3px 0;font-size:13px}
   <a class=brand href="/">
     <svg width=38 height=38 viewBox="0 0 48 48" fill="none" aria-hidden="true">
       <defs><linearGradient id="g1" x1=0 y1=0 x2=1 y2=1>
-        <stop offset=0 stop-color="#ff5d6c"/><stop offset=1 stop-color="#1aa89a"/></linearGradient></defs>
+        <stop offset=0 stop-color="#ff5d6c" /><stop offset=1 stop-color="#1aa89a" /></linearGradient></defs>
       <path d="M24 3l17 6.2v11.4C41 31 34 40 24 44 14 40 7 31 7 20.6V9.2L24 3z"
-        fill="#0f1826" stroke="url(#g1)" stroke-width="2.6"/>
+        fill="#0f1826" stroke="url(#g1)" stroke-width="2.6" />
       <path d="M14 25.5h4.3l2.7-7.6L25.4 32l2.9-8.1 2 1.6H34" stroke="url(#g1)"
-        stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round" />
     </svg>
     <span><b>Cyber4</b><span class=sub>VPN · IPsec Threat Monitor</span></span>
   </a>
   <nav class=nav>
-    <a href="/">🏠 Inicio</a>
+    <a href="/" style='display:inline-flex;align-items:center;gap:6px'><svg viewBox='0 0 24 24' width=14 height=14 style='vertical-align:-2px;' fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d='M3 11l9-8 9 8M5 10v10h14V10' /></svg>Inicio</a>
     <a href="/app">Dashboard web</a>
   </nav>
 </header>
 
 <div class=wrap>
   <div class=tabs>
-    <div class="tab on" id=tabReal onclick="modo('real')">🔌 Monitoreo real</div>
-    <div class="tab" id=tabDemo onclick="modo('demo')">▶ Demostración</div>
+    <div class="tab on" id=tabReal onclick="modo('real')" style='display:inline-flex;align-items:center;gap:7px'><svg viewBox='0 0 24 24' width=14 height=14 style='vertical-align:-2px;' fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d='M9 2v6M15 2v6M7 8h10v4a5 5 0 0 1-10 0zM12 17v5' /></svg>Monitoreo real</div>
+    <div class="tab" id=tabDemo onclick="modo('demo')" style='display:inline-flex;align-items:center;gap:7px'><svg viewBox='0 0 24 24' width=14 height=14 style='vertical-align:-2px;' fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d='M8 5v14l11-7z' fill='currentColor' stroke='none' /></svg>Demostración</div>
   </div>
 
   <!-- MODO REAL -->
@@ -345,7 +345,7 @@ ul{margin:6px 0 2px 18px}li{margin:3px 0;font-size:13px}
       <div><label>Contraseña</label><input id=password type=password autocomplete=off></div>
     </div>
     <div class=row>
-      <button id=btnGo onclick="conectar()">🔌 Conectar y analizar</button>
+      <button id=btnGo onclick="conectar()" style='display:inline-flex;align-items:center;gap:7px'><svg viewBox='0 0 24 24' width=14 height=14 style='vertical-align:-2px;' fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d='M9 2v6M15 2v6M7 8h10v4a5 5 0 0 1-10 0zM12 17v5' /></svg>Conectar y analizar</button>
       <label class=chk><input type=checkbox id=recordar> Recordar en este equipo</label>
     </div>
     <p id=msgReal class=msg style="margin-top:12px"></p>
@@ -358,7 +358,7 @@ ul{margin:6px 0 2px 18px}li{margin:3px 0;font-size:13px}
       Útil para exponer o para ver cómo se ve un ataque.</p>
     <div class=row style="margin-top:4px">
       <select id=ejemplo style="max-width:320px"></select>
-      <button onclick="demo()">▶ Analizar escenario</button>
+      <button onclick="demo()" style='display:inline-flex;align-items:center;gap:7px'><svg viewBox='0 0 24 24' width=14 height=14 style='vertical-align:-2px;' fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d='M8 5v14l11-7z' fill='currentColor' stroke='none' /></svg>Analizar escenario</button>
     </div>
     <p id=msgDemo class=msg style="margin-top:12px"></p>
   </div>
@@ -401,7 +401,7 @@ async function conectar(){
     const r=await fetch('/api/ipsec/pull',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({host,usuario,password:q('#password').value,puerto:q('#puerto').value||22,recordar:q('#recordar').checked})});
     const d=await r.json();
-    if(d.error){setMsg('#msgReal','⚠ '+esc(d.error),true);} else {setMsg('#msgReal','Fuente: '+esc(d.fuente));}
+    if(d.error){setMsg('#msgReal','<svg viewBox=\\'0 0 24 24\\' width=13 height=13 style=vertical-align:-2px fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d=\\'M12 3l9 16H3zM12 9v4M12 16.5h.01\\' /></svg> '+esc(d.error),true);} else {setMsg('#msgReal','Fuente: '+esc(d.fuente));}
     pintar(d);
   }catch(e){setMsg('#msgReal','Error de red: '+e,true);}
   q('#btnGo').disabled=false;
@@ -425,7 +425,7 @@ function pintar(d){
   if(d.error){q('#resultado').innerHTML=''; return;}
   const s=d.stats, ctx=d.contexto||{}, ips=d.incidentes.map(i=>i.ip);
   // peers
-  const peersRows=(d.peers||[]).map(p=>`<tr><td>🔐 ${esc(p.remote)}</td>
+  const peersRows=(d.peers||[]).map(p=>`<tr><td><svg viewBox='0 0 24 24' width=13 height=13 style='vertical-align:-2px;' fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><rect x=5 y=11 width=14 height=9 rx=2 /><path d='M8 11V7a4 4 0 0 1 8 0v4' /></svg> ${esc(p.remote)}</td>
     <td><span class=dot style="background:${p.state==='established'?'#35d08a':'#ffb02e'}"></span>${esc(p.state)}</td>
     <td>${esc(p.uptime)}</td><td>${esc(p.side||'—')}</td></tr>`).join('');
   const peersCard=(d.peers&&d.peers.length)?`<div class=card><h2>Túneles IPsec activos (${d.peers.length})</h2>
@@ -443,19 +443,19 @@ function pintar(d){
     const tecs=(i.tecnicas||[]).map(c=>`<span class=tag>${esc(c)}</span>`).join('');
     return `<div class=inc style="border-left-color:${col}">
       <h3 onclick="document.getElementById('det${idx}').classList.toggle('open')">
-        <span>🖧 ${esc(i.ip)} ${tecs}</span>
+        <span><svg viewBox='0 0 24 24' width=13 height=13 style='vertical-align:-2px;' fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><circle cx=12 cy=12 r=9 /><path d='M3 12h18M12 3c2.6 2.4 4 5.6 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.6-4-9s1.4-6.6 4-9z' /></svg> ${esc(i.ip)} ${tecs}</span>
         <span class=pill style="background:${col}22;color:${col};border:1px solid ${col}">${esc(i.severidad)}</span></h3>
       <div class=meta>${i.eventos} eventos · ${esc(i.tipos.join(', '))} · MITRE ${esc(i.mitre)} · confianza ${esc(i.confianza)} · puertos ${esc((i.puertos||[]).join(', ')||'—')}</div>
       <div class=det id=det${idx}>
-        <div class=row style="gap:10px;margin-bottom:10px"><button class=sec onclick="bloquearIp('${i.ip}',this)" style="background:#ff5d6e;color:#fff">⛔ Bloquear ${esc(i.ip)}</button>
-          <button class=sec onclick="location.href='/api/ipsec/reglas?ip=${encodeURIComponent(i.ip)}'">⬇ Reglas RouterOS</button></div>
+        <div class=row style="gap:10px;margin-bottom:10px"><button class=sec onclick="bloquearIp('${i.ip}',this)" style="background:#ff5d6e;color:#fff;display:inline-flex;align-items:center;gap:6px"><svg viewBox='0 0 24 24' width=13 height=13 fill=none stroke=currentColor stroke-width=2><circle cx=12 cy=12 r=9 /><path d='M5.6 5.6l12.8 12.8' /></svg>Bloquear ${esc(i.ip)}</button>
+          <button class=sec onclick="location.href='/api/ipsec/reglas?ip=${encodeURIComponent(i.ip)}'" style='display:inline-flex;align-items:center;gap:6px'><svg viewBox='0 0 24 24' width=13 height=13 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d='M12 3v12M8 11l4 4 4-4M4 19h16' /></svg>Reglas RouterOS</button></div>
         <b style="color:${col}">Recomendaciones de mitigación</b><ul>${recs}</ul>
         <b style="color:${col}">Evidencia (muestras del log)</b>
         <table><tr><th>Hora</th><th>Tipo</th><th>Mensaje</th></tr>${evid}</table>
       </div></div>`;
   }).join('');
-  if(!d.incidentes.length) incs='<div class=card><b style="color:#35d08a">✓ Sin incidentes.</b> No se detectaron intrusiones IPsec en estos logs.</div>';
-  const reglas = ips.length? `<button class=sec onclick="location.href='/api/ipsec/reglas?${ips.map(ip=>'ip='+encodeURIComponent(ip)).join('&')}'">⬇ Descargar reglas de bloqueo (RouterOS)</button>`:'';
+  if(!d.incidentes.length) incs='<div class=card><b style="color:#35d08a;display:inline-flex;align-items:center;gap:6px"><svg viewBox='0 0 24 24' width=15 height=15 fill=none stroke=currentColor stroke-width=2.4 stroke-linecap=round stroke-linejoin=round><path d='M20 6L9 17l-5-5' /></svg>Sin incidentes.</b> No se detectaron intrusiones IPsec en estos logs.</div>';
+  const reglas = ips.length? `<button class=sec onclick="location.href='/api/ipsec/reglas?${ips.map(ip=>'ip='+encodeURIComponent(ip)).join('&')}'" style='display:inline-flex;align-items:center;gap:7px'><svg viewBox='0 0 24 24' width=14 height=14 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d='M12 3v12M8 11l4 4 4-4M4 19h16' /></svg>Descargar reglas de bloqueo (RouterOS)</button>`:'';
   const tunnelCard = buildTunnel(d);
   const atkips=d.incidentes.map(i=>i.ip);
   const loglines=d.log||[];
@@ -499,7 +499,7 @@ function pintar(d){
   dibujarCharts(d);
 }
 
-function bloquearIp(ip,btn){fetch('/api/bloquear?ip='+encodeURIComponent(ip)).then(r=>r.json()).then(d=>{if(btn){btn.textContent='✓ '+ip+' bloqueada';btn.style.background='#2ddf9b';btn.style.color='#04121a';}});}
+function bloquearIp(ip,btn){fetch('/api/bloquear?ip='+encodeURIComponent(ip)).then(r=>r.json()).then(d=>{if(btn){btn.innerHTML="<svg viewBox='0 0 24 24' width=13 height=13 fill=none stroke=currentColor stroke-width=2.4 stroke-linecap=round stroke-linejoin=round><path d='M20 6L9 17l-5-5' /></svg>"+ip+' bloqueada';btn.style.background='#2ddf9b';btn.style.color='#04121a';}});}
 function buildTunnel(d){
   const ctx=d.contexto||{};
   const peer=(d.peers&&d.peers[0]&&d.peers[0].remote)||'Oficina / peer';
@@ -507,36 +507,36 @@ function buildTunnel(d){
   const atks=(d.incidentes||[]).slice(0,3);
   const ax=[430,515,600];
   const AC='#4fd9ff', EN='#2ddf9b', BL='#5b9bff', RD='#ff5d6e';
-  const pkM=(id,c,n,dur,rev)=>{let o='';for(let k=0;k<n;k++){const kp=rev?'keyPoints="1;0" keyTimes="0;1" calcMode="linear"':'';o+=`<circle r=4 fill="${c}" filter="url(#g2)"><animateMotion dur="${dur}s" begin="${(k*dur/n).toFixed(2)}s" repeatCount="indefinite" ${kp}><mpath xlink:href="#${id}" href="#${id}"/></animateMotion></circle>`;}return o;};
-  const pkP=(path,c,n,dur)=>{let o='';for(let k=0;k<n;k++)o+=`<circle r=3.4 fill="${c}" filter="url(#g2)"><animateMotion dur="${dur}s" begin="${(k*dur/n).toFixed(2)}s" repeatCount="indefinite" path="${path}"/></circle>`;return o;};
+  const pkM=(id,c,n,dur,rev)=>{let o='';for(let k=0;k<n;k++){const kp=rev?'keyPoints="1;0" keyTimes="0;1" calcMode="linear"':'';o+=`<circle r=4 fill="${c}" filter="url(#g2)"><animateMotion dur="${dur}s" begin="${(k*dur/n).toFixed(2)}s" repeatCount="indefinite" ${kp}><mpath xlink:href="#${id}" href="#${id}" /></animateMotion></circle>`;}return o;};
+  const pkP=(path,c,n,dur)=>{let o='';for(let k=0;k<n;k++)o+=`<circle r=3.4 fill="${c}" filter="url(#g2)"><animateMotion dur="${dur}s" begin="${(k*dur/n).toFixed(2)}s" repeatCount="indefinite" path="${path}" /></circle>`;return o;};
   let attackers='';
   atks.forEach((i,k)=>{const x=ax[k]||430,y=276,col=SEVCOL[i.severidad]||RD,id='atk'+k;
-    attackers+=`<path id="${id}" d="M${x} ${y-12} Q ${x} 210 300 174" fill=none stroke="${col}" stroke-width="1.2" stroke-dasharray="4 5" opacity=".4"/>
-      <polygon points="${x},${y-12} ${x+9},${y+6} ${x-9},${y+6}" fill="${col}22" stroke="${col}" stroke-width="1.4"/>
+    attackers+=`<path id="${id}" d="M${x} ${y-12} Q ${x} 210 300 174" fill=none stroke="${col}" stroke-width="1.2" stroke-dasharray="4 5" opacity=".4" />
+      <polygon points="${x},${y-12} ${x+9},${y+6} ${x-9},${y+6}" fill="${col}22" stroke="${col}" stroke-width="1.4" />
       <text x="${x}" y="${y+20}" fill="${col}" font-size="10" text-anchor="middle">${esc(i.ip)}</text>
-      <circle r=3.2 fill="${col}" filter="url(#g2)"><animateMotion dur="1.6s" begin="${(k*0.4).toFixed(2)}s" repeatCount="indefinite" keyPoints="0;0.8" keyTimes="0;1" calcMode="linear"><mpath xlink:href="#${id}" href="#${id}"/></animateMotion></circle>`;});
-  const drop=atks.length?`<g><circle cx="300" cy="150" r="13" fill="#ff5d6e22" stroke="${RD}" stroke-width="1.5"/><text x="300" y="155" fill="${RD}" font-size="13" text-anchor="middle">✕</text><text x="300" y="120" fill="#ff93a0" font-size="10" text-anchor="middle">DROP</text></g>`:'';
+      <circle r=3.2 fill="${col}" filter="url(#g2)"><animateMotion dur="1.6s" begin="${(k*0.4).toFixed(2)}s" repeatCount="indefinite" keyPoints="0;0.8" keyTimes="0;1" calcMode="linear"><mpath xlink:href="#${id}" href="#${id}" /></animateMotion></circle>`;});
+  const drop=atks.length?`<g><circle cx="300" cy="150" r="13" fill="#ff5d6e22" stroke="${RD}" stroke-width="1.5" /><path d="M296 146l8 8M304 146l-8 8" stroke="${RD}" stroke-width="2" stroke-linecap="round" /><text x="300" y="120" fill="#ff93a0" font-size="10" text-anchor="middle">DROP</text></g>`:'';
   return `<div class=card>
    <h2>Viaje de los paquetes IPsec</h2>
    <p class=hint>Tus datos salen en claro de la LAN, el Mikrotik los <b style="color:${EN}">cifra (ESP)</b> y viajan por un túnel seguro hasta la oficina. Los intentos de intrusión chocan con el firewall y no entran al túnel.</p>
    <div class=tunnel-wrap>
    <svg viewBox="0 0 1000 320" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" style="width:100%;height:auto">
      <defs>
-       <linearGradient id="tg" x1=0 y1=0 x2=1 y2=0><stop offset=0 stop-color="${AC}"/><stop offset=1 stop-color="${EN}"/></linearGradient>
-       <filter id="g2" x=-60% y=-60% width=220% height=220%><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+       <linearGradient id="tg" x1=0 y1=0 x2=1 y2=0><stop offset=0 stop-color="${AC}" /><stop offset=1 stop-color="${EN}" /></linearGradient>
+       <filter id="g2" x=-60% y=-60% width=220% height=220%><feGaussianBlur stdDeviation="2.4" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
      </defs>
-     <path id="tun" d="M266 150 C440 52 560 52 734 150" fill=none stroke="url(#tg)" stroke-width="22" opacity=".14" stroke-linecap="round"/>
-     <path d="M266 150 C440 52 560 52 734 150" fill=none stroke="url(#tg)" stroke-width="1.6" stroke-dasharray="7 9" class="flow"/>
-     <g><rect x="482" y="34" width="36" height="24" rx="6" fill="#0e1420" stroke="${EN}" stroke-width="1.4"/><path d="M491 44 a9 9 0 0 1 18 0 v3" fill=none stroke="${EN}" stroke-width="1.5"/><rect x="494" y="44" width="12" height="9" rx="2" fill="${EN}"/><text x="500" y="82" fill="var(--mut)" font-size="11" text-anchor="middle">ESP · IKEv2 · AES-256</text></g>
-     <g><rect x="34" y="128" width="54" height="44" rx="9" fill="var(--card2)" stroke="var(--line)"/><text x="61" y="155" fill="#9fb3cf" font-size="11" text-anchor="middle">LAN</text><text x="61" y="190" fill="var(--mut)" font-size="11" text-anchor="middle">Tu red</text></g>
-     <path id="l1" d="M88 150 H230" stroke="var(--line)" stroke-width="1.6" opacity=".5"/>
-     <g><rect x="230" y="122" width="62" height="56" rx="10" fill="var(--card2)" stroke="url(#tg)" stroke-width="1.7"/><g transform="translate(245 134) scale(1.35)" stroke="#4fd9ff" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="12" width="18" height="8" rx="2"/><path d="M11 16h6"/><path d="M7 16h0" stroke-width="2.4"/><path d="M8 12V8M16 12V8M6 6l2 2M18 6l-2 2"/></g><text x="261" y="200" fill="#c7d4e6" font-size="10.5" text-anchor="middle">${esc(router)}</text></g>
+     <path id="tun" d="M266 150 C440 52 560 52 734 150" fill=none stroke="url(#tg)" stroke-width="22" opacity=".14" stroke-linecap="round" />
+     <path d="M266 150 C440 52 560 52 734 150" fill=none stroke="url(#tg)" stroke-width="1.6" stroke-dasharray="7 9" class="flow" />
+     <g><rect x="482" y="34" width="36" height="24" rx="6" fill="#0e1420" stroke="${EN}" stroke-width="1.4" /><path d="M491 44 a9 9 0 0 1 18 0 v3" fill=none stroke="${EN}" stroke-width="1.5" /><rect x="494" y="44" width="12" height="9" rx="2" fill="${EN}" /><text x="500" y="82" fill="var(--mut)" font-size="11" text-anchor="middle">ESP · IKEv2 · AES-256</text></g>
+     <g><rect x="34" y="128" width="54" height="44" rx="9" fill="var(--card2)" stroke="var(--line)" /><text x="61" y="155" fill="#9fb3cf" font-size="11" text-anchor="middle">LAN</text><text x="61" y="190" fill="var(--mut)" font-size="11" text-anchor="middle">Tu red</text></g>
+     <path id="l1" d="M88 150 H230" stroke="var(--line)" stroke-width="1.6" opacity=".5" />
+     <g><rect x="230" y="122" width="62" height="56" rx="10" fill="var(--card2)" stroke="url(#tg)" stroke-width="1.7" /><g transform="translate(245 134) scale(1.35)" stroke="#4fd9ff" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="12" width="18" height="8" rx="2" /><path d="M11 16h6" /><path d="M7 16h0" stroke-width="2.4" /><path d="M8 12V8M16 12V8M6 6l2 2M18 6l-2 2" /></g><text x="261" y="200" fill="#c7d4e6" font-size="10.5" text-anchor="middle">${esc(router)}</text></g>
      ${drop}
      <text x="500" y="150" fill="#44546f" font-size="12" text-anchor="middle">internet</text>
-     <ellipse cx="500" cy="150" rx="150" ry="8" fill=none stroke="#17202e" stroke-dasharray="3 7"/>
-     <g><rect x="708" y="122" width="62" height="56" rx="10" fill="var(--card2)" stroke="url(#tg)" stroke-width="1.7"/><g transform="translate(723 134) scale(1.35)" stroke="#2ddf9b" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-3h4v3"/></g><text x="739" y="200" fill="#c7d4e6" font-size="10.5" text-anchor="middle">Oficina</text></g>
-     <path id="l2" d="M770 150 H912" stroke="var(--line)" stroke-width="1.6" opacity=".5"/>
-     <g><rect x="912" y="128" width="54" height="44" rx="9" fill="var(--card2)" stroke="var(--line)"/><text x="939" y="155" fill="#9fb3cf" font-size="11" text-anchor="middle">LAN</text><text x="939" y="190" fill="var(--mut)" font-size="10" text-anchor="middle">${esc(peer)}</text></g>
+     <ellipse cx="500" cy="150" rx="150" ry="8" fill=none stroke="#17202e" stroke-dasharray="3 7" />
+     <g><rect x="708" y="122" width="62" height="56" rx="10" fill="var(--card2)" stroke="url(#tg)" stroke-width="1.7" /><g transform="translate(723 134) scale(1.35)" stroke="#2ddf9b" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="1.5" /><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-3h4v3" /></g><text x="739" y="200" fill="#c7d4e6" font-size="10.5" text-anchor="middle">Oficina</text></g>
+     <path id="l2" d="M770 150 H912" stroke="var(--line)" stroke-width="1.6" opacity=".5" />
+     <g><rect x="912" y="128" width="54" height="44" rx="9" fill="var(--card2)" stroke="var(--line)" /><text x="939" y="155" fill="#9fb3cf" font-size="11" text-anchor="middle">LAN</text><text x="939" y="190" fill="var(--mut)" font-size="10" text-anchor="middle">${esc(peer)}</text></g>
      ${pkP('M88 150 H230', BL, 3, 2.0)}
      ${pkM('tun', EN, 3, 2.6, false)}${pkM('tun', AC, 3, 2.6, true)}
      ${pkP('M912 150 H770', BL, 3, 2.0)}
@@ -583,7 +583,7 @@ function dibujarCharts(d){
     yAxis:{type:'category',data:top.map(t=>t[0]).reverse(),axisLabel:{fontSize:11,color:'#c7d4e6'},axisLine:{lineStyle:{color:'#223049'}}},
     series:[{type:'bar',data:top.map(t=>t[1]).reverse(),barWidth:'55%',
       itemStyle:{color:'#ff5d6c',borderRadius:[0,5,5,0]}}]}));
-  if(!top.length){const el=document.getElementById('cTop');if(el)el.innerHTML='<p class=msg style="text-align:center;margin-top:90px">Sin IPs atacantes 🎉</p>';}
+  if(!top.length){const el=document.getElementById('cTop');if(el)el.innerHTML='<p class=msg style="text-align:center;margin-top:90px">Sin IPs atacantes</p>';}
 }
 window.addEventListener('resize',()=>charts.forEach(c=>{try{c.resize()}catch(e){}}));
 </script>
