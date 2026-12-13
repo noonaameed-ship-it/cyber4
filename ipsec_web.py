@@ -320,7 +320,7 @@ ul{margin:6px 0 2px 18px}li{margin:3px 0;font-size:13px}
   </a>
   <nav class=nav>
     <a href="/">🏠 Inicio</a>
-    <a href="/">Dashboard web</a>
+    <a href="/app">Dashboard web</a>
   </nav>
 </header>
 

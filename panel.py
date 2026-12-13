@@ -16,6 +16,10 @@ import geoip
 def registrar(app, vivo):
 
     @app.route("/")
+    def landing():
+        return Response(_LANDING, mimetype="text/html")
+
+    @app.route("/app")
     def panel_home():
         theme = request.args.get("theme", "")
         html = _PAGINA
@@ -130,8 +134,10 @@ main{flex:1;min-width:0;display:flex;flex-direction:column;height:100vh;overflow
 .stage h4{margin:9px 0 5px;font-size:14px}.stage p{color:var(--mut);font-size:12px;line-height:1.45}
 .arrow{align-self:center;color:var(--acc);font-size:20px;padding:0 6px;animation:ar 1.5s infinite}
 @keyframes ar{0%,100%{opacity:.3;transform:translateX(0)}50%{opacity:1;transform:translateX(3px)}}
-.mitreG{display:grid;grid-template-columns:repeat(5,1fr);gap:11px}@media(max-width:900px){.mitreG{grid-template-columns:repeat(2,1fr)}}
-.mcell{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:13px;border-top:3px solid var(--line2)}
+.mitreG{display:flex;align-items:stretch;gap:0;overflow-x:auto;padding-bottom:8px}
+.kcarrow{align-self:center;color:var(--acc);padding:0 10px;flex-shrink:0;font-size:18px;animation:ar 1.6s infinite}
+.cur2{color:var(--acc);animation:blink 1s steps(1) infinite}
+.mcell{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:13px;border-top:3px solid var(--line2);min-width:190px;flex:1}
 .mcell.on{border-top-color:var(--red);box-shadow:0 0 30px -18px var(--red)}
 .mcell .tac{color:var(--mut);font-size:11px}.mcell .tec{font-weight:800;margin:3px 0;font-size:15px;color:var(--acc)}.mcell .d{color:var(--mut);font-size:11.5px;margin-top:6px}
 iframe{width:100%;height:calc(100vh - 118px);border:0;border-radius:14px;background:var(--bg)}
@@ -324,8 +330,8 @@ function actBox(act){ce('actBox').innerHTML=(act||[]).map(a=>{const col=a.estado
   return `<div class=srv><div class=r><b>${esc(a.nombre)}</b><span class=pill style="background:${col}22;color:${col}">${a.estado}</span></div><div style="font-size:26px;font-weight:800;margin-top:5px">${a.salud}<span style=font-size:12px;color:var(--mut)> / 100</span></div><div style="color:var(--mut);font-size:11px">${a.peticiones} pet · ${a.ataques} ataque · ${a.criticos} críticos</div></div>`;}).join('');}
 function consola(feed){const b=ce('consoleBox');if(!b)return;const keys=new Set();
   b.innerHTML=(feed||[]).map(f=>{const k=f.hora+f.ip+f.ruta;keys.add(k);const nw=!lastKeys.has(k);
-   return `<div class="cl ${f.cat==='ataque'?'atk':'ok'} ${nw?'in':''}"><span class=t>${esc(f.hora)}</span> <span class=ip>${esc(f.ip)}</span> ${esc(f.metodo)} ${esc(f.ruta)} <span class=b>${f.codigo}</span></div>`;}).join('');lastKeys=keys;}
-function mitre(mx){ce('mitreBox').innerHTML=(mx||[]).map(m=>`<div class="mcell ${m.observado?'on':''}"><div class=tac>${esc(m.tactica)}</div><div class=tec>${esc(m.tecnica)}</div><div>${esc(m.nombre)}</div><div class=d>${esc(m.desc)}</div><div style=margin-top:8px><span class=pill style="background:${m.observado?'rgba(255,93,110,.15)':'rgba(124,135,152,.12)'};color:${m.observado?'#ff5d6e':'#7c8798'}">${m.observado?'● Detectada':'○ Sin señales'}</span></div></div>`).join('');}
+   return `<div class="cl ${f.cat==='ataque'?'atk':'ok'} ${nw?'in':''}"><span class=t>${esc(f.hora)}</span> <span class=ip>${esc(f.ip)}</span> ${esc(f.metodo)} ${esc(f.ruta)} <span class=b>${f.codigo}</span></div>`;}).join('')+'<div class=cl style=margin-top:6px><span class=t>cyber4@soc</span>:~$ <span class=cur2>▍</span></div>';lastKeys=keys;}
+function mitre(mx){ce('mitreBox').innerHTML=(mx||[]).map(m=>`<div class="mcell ${m.observado?'on':''}"><div class=tac>${esc(m.tactica)}</div><div class=tec>${esc(m.tecnica)}</div><div>${esc(m.nombre)}</div><div class=d>${esc(m.desc)}</div><div style=margin-top:8px><span class=pill style="background:${m.observado?'rgba(255,93,110,.15)':'rgba(124,135,152,.12)'};color:${m.observado?'#ff5d6e':'#7c8798'}">${m.observado?'● Detectada':'○ Sin señales'}</span></div></div>`).join('<div class=kcarrow>➜</div>');}
 function topo(w){const act=w.activos&&w.activos.length?w.activos:[{nombre:'web-01',estado:'OK'},{nombre:'web-02',estado:'OK'},{nombre:'api-01',estado:'OK'},{nombre:'tienda-01',estado:'OK'}];
   const bloq=w.bloqueadas||[],atks=(w.incidentes||[]).slice(0,4),sy=i=>70+i*70;
   const servers=act.slice(0,4).map((a,i)=>{const col=a.estado==='Crítico'?'#ff5d6e':a.estado==='Atención'?'#ffb340':'#34d399';
@@ -370,4 +376,182 @@ window.addEventListener('resize',()=>Object.values(C).forEach(c=>{try{c.resize()
 const stl=document.createElement('style');stl.textContent='.flow{animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-22}}';document.head.appendChild(stl);
 tick();setInterval(tick,1500);
 </script>
+</body></html>"""
+
+
+_LANDING = r"""<!doctype html><html lang=es><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1">
+<title>Cyber4 · Plataforma SOC con IA</title>
+<style>
+:root{--bg:#070a10;--panel:#0d1119;--line:#1a2130;--ink:#eef4fb;--mut:#8a97ab;
+--acc:#4fd9ff;--acc2:#22d3ee;--red:#ff5d6e;--amb:#ffb340;--grn:#34d399;--blue:#5b9bff;--vio:#a78bfa}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter','Segoe UI',system-ui,Arial;background:var(--bg);color:var(--ink);
+-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{text-decoration:none;color:inherit}
+.bgfx{position:fixed;inset:0;z-index:0;pointer-events:none;
+background:radial-gradient(900px 480px at 80% -6%,rgba(79,217,255,.10),transparent),radial-gradient(700px 400px at 5% 20%,rgba(167,139,250,.06),transparent)}
+.bgfx::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(79,217,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(79,217,255,.04) 1px,transparent 1px);background-size:44px 44px;mask-image:linear-gradient(180deg,#000,transparent 70%)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px;position:relative;z-index:1}
+/* nav */
+nav{display:flex;align-items:center;gap:26px;padding:20px 0}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:.3px}
+.brand svg{width:30px;height:30px;color:var(--acc)}
+nav .lk{color:var(--mut);font-size:14px;font-weight:500}nav .lk:hover{color:var(--ink)}
+nav .sp{margin-left:auto}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--acc);color:#04121a;border:0;border-radius:999px;
+padding:11px 22px;font-size:14px;font-weight:700;cursor:pointer;transition:.15s;box-shadow:0 8px 30px -10px rgba(79,217,255,.6)}
+.btn:hover{transform:translateY(-1px);box-shadow:0 12px 36px -10px rgba(79,217,255,.8)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.btn.ghost:hover{border-color:var(--acc);color:var(--acc)}
+/* hero */
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center;padding:52px 0 40px}
+@media(max-width:920px){.hero{grid-template-columns:1fr;gap:28px}}
+.tagpill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:12.5px;color:var(--acc);margin-bottom:22px;background:rgba(79,217,255,.06)}
+.dotp{width:7px;height:7px;border-radius:50%;background:var(--grn);box-shadow:0 0 10px var(--grn)}
+h1{font-size:54px;line-height:1.02;letter-spacing:-1.5px;font-weight:800;margin-bottom:18px}
+@media(max-width:920px){h1{font-size:40px}}
+h1 .g{background:linear-gradient(120deg,#4fd9ff,#22d3ee 60%,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{font-size:18px;color:var(--mut);line-height:1.55;max-width:540px;margin-bottom:26px}
+.checks{display:flex;flex-wrap:wrap;gap:14px 26px;margin-bottom:30px}
+.chk{display:flex;align-items:center;gap:9px;font-size:14.5px;color:var(--ink)}
+.chk svg{width:19px;height:19px;color:var(--acc);flex-shrink:0}
+.cta{display:flex;gap:14px;flex-wrap:wrap}
+.note{margin-top:16px;color:var(--mut);font-size:13px}
+/* mock */
+.mock{position:relative}
+.win{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 40px 90px -40px rgba(0,0,0,.8)}
+.winbar{display:flex;align-items:center;gap:7px;padding:11px 14px;border-bottom:1px solid var(--line);background:#0b0f17}
+.winbar i{width:11px;height:11px;border-radius:50%}.winbar .u{margin-left:12px;color:var(--mut);font-size:12px;font-family:ui-monospace,monospace}
+.winbar .on{margin-left:auto;color:var(--grn);font-size:11px;font-weight:700;display:flex;gap:6px;align-items:center}
+.mbody{padding:16px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.mk{background:#0b0f18;border:1px solid var(--line);border-radius:11px;padding:11px}
+.mk .n{font-size:22px;font-weight:800}.mk .l{font-size:9.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.4px}
+.mmap{grid-column:span 4;height:200px;border:1px solid var(--line);border-radius:11px;background:#0a0e16;position:relative;overflow:hidden}
+.mmap text{font-size:10px;fill:var(--mut)}
+.float{position:absolute;right:-16px;top:40px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:12px;box-shadow:0 20px 50px -20px rgba(0,0,0,.7);animation:fl 4s ease-in-out infinite}
+@keyframes fl{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+/* trust */
+.trust{display:flex;align-items:center;gap:28px;flex-wrap:wrap;color:var(--mut);font-size:13px;padding:14px 0 36px;border-bottom:1px solid var(--line)}
+.trust b{color:var(--ink)}
+/* features */
+.sec{padding:64px 0}
+.eyebrow{color:var(--acc);font-size:13px;font-weight:700;letter-spacing:1px;text-transform:uppercase}
+h2{font-size:34px;font-weight:800;letter-spacing:-.6px;margin:10px 0 10px}
+.lead{color:var(--mut);font-size:16px;max-width:620px;margin-bottom:34px}
+.fg{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:820px){.fg{grid-template-columns:1fr}}
+.fc{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;transition:.16s}
+.fc:hover{border-color:rgba(79,217,255,.4);transform:translateY(-3px)}
+.fc .ic{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:rgba(79,217,255,.1);color:var(--acc);margin-bottom:14px}
+.fc .ic svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7}
+.fc h3{font-size:16.5px;margin-bottom:7px}.fc p{color:var(--mut);font-size:13.5px;line-height:1.5}
+/* pipeline */
+.pipe{display:flex;gap:0;flex-wrap:wrap;margin-top:10px}
+.st{flex:1;min-width:150px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;text-align:center}
+.st b{display:block;color:var(--acc);font-size:13px;margin-bottom:6px}.st p{color:var(--mut);font-size:12.5px}
+.ar{align-self:center;color:var(--acc);padding:0 8px;font-size:20px;animation:ar 1.6s infinite}@keyframes ar{0%,100%{opacity:.3}50%{opacity:1}}
+/* cta band */
+.band{margin:40px 0 70px;background:linear-gradient(120deg,rgba(79,217,255,.1),rgba(167,139,250,.08));border:1px solid var(--line);border-radius:22px;padding:46px;text-align:center}
+.band h2{margin-bottom:10px}.band p{color:var(--mut);margin-bottom:24px}
+footer{border-top:1px solid var(--line);padding:26px 0;color:var(--mut);font-size:13px;display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+footer .sp{margin-left:auto}
+</style></head><body>
+<div class=bgfx></div>
+<div class=wrap>
+  <nav>
+    <div class=brand><svg viewBox="0 0 40 40" fill=none><path d="M20 3l14.7 8.5v17L20 37 5.3 28.5v-17L20 3z" stroke=currentColor stroke-width=2.2 stroke-linejoin=round /><circle cx=20 cy=20 r=3.4 fill=currentColor /></svg>Cyber4</div>
+    <a class=lk href="#features">Plataforma</a><a class=lk href="#como">Cómo funciona</a><a class=lk href="#modulos">Módulos</a>
+    <a class=lk href="https://github.com/noonaameed-ship-it/cyber4" target=_blank>GitHub</a>
+    <span class=sp></span>
+    <a class="btn ghost" href="/app">Entrar</a>
+    <a class=btn href="/app">Abrir plataforma →</a>
+  </nav>
+
+  <section class=hero>
+    <div>
+      <div class=tagpill><span class=dotp></span>SOC en tiempo real · 100% local</div>
+      <h1>Detecta, mitiga y <span class=g>monitorea amenazas</span> en vivo.</h1>
+      <p class=sub>Plataforma tipo SOC con IA: analiza logs de servidores web e IPsec, detecta ataques con OWASP + Machine Learning, los mapea a MITRE ATT&CK y te deja responder al instante.</p>
+      <div class=checks>
+        <div class=chk><svg viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2><path d="M20 6L9 17l-5-5" /></svg>Detección OWASP + IA</div>
+        <div class=chk><svg viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2><path d="M20 6L9 17l-5-5" /></svg>Mapa mundial de ataques</div>
+        <div class=chk><svg viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2><path d="M20 6L9 17l-5-5" /></svg>Mitigación + alertas</div>
+        <div class=chk><svg viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2><path d="M20 6L9 17l-5-5" /></svg>Análisis IPsec (Mikrotik)</div>
+      </div>
+      <div class=cta>
+        <a class=btn href="/app">Abrir la plataforma →</a>
+        <a class="btn ghost" href="#como">▶ Ver cómo funciona</a>
+      </div>
+      <p class=note>Corre en tu laptop, sin enviar datos a la nube. Open source en GitHub.</p>
+    </div>
+    <div class=mock>
+      <div class=win>
+        <div class=winbar><i style=background:#ff5f57></i><i style=background:#febc2e></i><i style=background:#28c840></i><span class=u>cyber4 · soc</span><span class=on><span class=dotp></span>EN VIVO</span></div>
+        <div class=mbody>
+          <div class=mk><div class=n style=color:#4fd9ff>438</div><div class=l>Peticiones</div></div>
+          <div class=mk><div class=n style=color:#ffb340>106</div><div class=l>Ataques</div></div>
+          <div class=mk><div class=n>6</div><div class=l>Incidentes</div></div>
+          <div class=mk><div class=n style=color:#ff5d6e>2</div><div class=l>Críticos</div></div>
+          <div class=mmap>
+            <svg viewBox="0 0 520 200" style=width:100%;height:100%>
+              <defs><radialGradient id=lg cx=.5 cy=.5 r=.5><stop offset=0 stop-color=#4fd9ff stop-opacity=.5 /><stop offset=1 stop-color=#4fd9ff stop-opacity=0 /></radialGradient></defs>
+              <ellipse cx=150 cy=130 rx=60 ry=60 fill=url(#lg) />
+              <path d="M150 130 C250 40 330 40 430 70" stroke=#ff5d6e stroke-width=1.4 fill=none opacity=.8 />
+              <path d="M150 130 C240 60 320 70 400 110" stroke=#ffb340 stroke-width=1.4 fill=none opacity=.8 />
+              <path d="M150 130 C230 90 300 120 380 150" stroke=#5b9bff stroke-width=1.4 fill=none opacity=.8 />
+              <circle cx=150 cy=130 r=5 fill=#4fd9ff /><text x=160 y=133>Lima</text>
+              <circle cx=430 cy=70 r=4 fill=#ff5d6e /><circle cx=400 cy=110 r=4 fill=#ffb340 /><circle cx=380 cy=150 r=4 fill=#5b9bff />
+              <text x=20 y=24>MAPA MUNDIAL DE AMENAZAS</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+      <div class=float>🛡 <b style=color:#ff5d6e>Crítico</b> · 45.141.84.12 · T1190</div>
+    </div>
+  </section>
+
+  <div class=trust>Construido sobre estándares reales: <b>OWASP Top 10</b> · <b>MITRE ATT&CK</b> · <b>Apache ECharts</b> · <b>scikit-learn</b> · <b>Mikrotik / RouterOS</b></div>
+
+  <section class=sec id=features>
+    <div class=eyebrow>La plataforma</div>
+    <h2>Todo lo que un SOC necesita, en una sola app</h2>
+    <p class=lead>Del log crudo a la respuesta: detección explicable, inteligencia artificial de apoyo y acciones de mitigación — con un panel que se entiende de un vistazo.</p>
+    <div class=fg>
+      <div class=fc><div class=ic><svg viewBox="0 0 24 24"><circle cx=11 cy=11 r=7 /><path d="M21 21l-4-4" /></svg></div><h3>Detección OWASP</h3><p>Reglas de firma para SQLi, XSS, escaneo, rutas sensibles, RCE y SSRF, con la evidencia de cada alerta.</p></div>
+      <div class=fc><div class=ic><svg viewBox="0 0 24 24"><circle cx=12 cy=12 r=3 /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" /></svg></div><h3>IA de anomalías</h3><p>Isolation Forest (scikit-learn) marca IPs con comportamiento anómalo y confirma lo detectado por reglas.</p></div>
+      <div class=fc><div class=ic><svg viewBox="0 0 24 24"><circle cx=12 cy=12 r=9 /><path d="M3 12h18" /><path d="M12 3c2.6 2.4 4 5.6 4 9s-1.4 6.6-4 9" /></svg></div><h3>Mapa mundial</h3><p>Geolocaliza el origen de cada ataque y lo dibuja viajando hacia tus servidores, en vivo.</p></div>
+      <div class=fc><div class=ic><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /><path d="M9 12l2 2 4-4" /></svg></div><h3>Mitigación</h3><p>Bloquea la IP con un clic y genera reglas listas para iptables, Nginx y fail2ban.</p></div>
+      <div class=fc><div class=ic><svg viewBox="0 0 24 24"><path d="M4 4h16v12H5.2L4 17.5z" /></svg></div><h3>Alertas por correo</h3><p>Aviso automático por SMTP ante incidentes críticos, con deduplicación.</p></div>
+      <div class=fc><div class=ic><svg viewBox="0 0 24 24"><rect x=4 y=10 width=16 height=11 rx=2 /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg></div><h3>VPN / IPsec</h3><p>Se conecta por SSH a tu Mikrotik y detecta intrusiones sobre el túnel (fuerza bruta, escaneo, peers no autorizados).</p></div>
+    </div>
+  </section>
+
+  <section class=sec id=como>
+    <div class=eyebrow>Cómo funciona</div>
+    <h2>Del log a la respuesta, en 5 pasos</h2>
+    <div class=pipe>
+      <div class=st><b>1 · Ingesta</b><p>Lee y normaliza los logs.</p></div><div class=ar>➜</div>
+      <div class=st><b>2 · Detección</b><p>Reglas OWASP + firmas.</p></div><div class=ar>➜</div>
+      <div class=st><b>3 · IA</b><p>Confirma anomalías.</p></div><div class=ar>➜</div>
+      <div class=st><b>4 · Correlación</b><p>Agrupa en incidentes MITRE.</p></div><div class=ar>➜</div>
+      <div class=st><b>5 · Respuesta</b><p>Alerta, bloquea, reporta.</p></div>
+    </div>
+  </section>
+
+  <section class=band id=modulos>
+    <div class=eyebrow>Empieza ahora</div>
+    <h2>Abre el centro de operaciones</h2>
+    <p>Monitoreo en vivo, mapa de amenazas, análisis IPsec y más — corriendo en tu equipo.</p>
+    <a class=btn href="/app">Abrir la plataforma →</a>
+  </section>
+
+  <footer>
+    <div class=brand style=font-size:16px><svg viewBox="0 0 40 40" fill=none><path d="M20 3l14.7 8.5v17L20 37 5.3 28.5v-17L20 3z" stroke=currentColor stroke-width=2.2 stroke-linejoin=round /><circle cx=20 cy=20 r=3.4 fill=currentColor /></svg>Cyber4</div>
+    <span>· SOC con IA · 100% local</span>
+    <span class=sp></span>
+    <a class=lk href="https://github.com/noonaameed-ship-it/cyber4" target=_blank>GitHub</a>
+    <span>© 2026 · MIT</span>
+  </footer>
+</div>
 </body></html>"""
