@@ -188,6 +188,21 @@ Y que la laptop donde corre Cyber4 **alcance la IP del router**.
 
 ---
 
+## 🐳 Despliegue con Docker
+
+Para correrlo como un servicio en cualquier servidor, sin instalar nada a mano:
+
+```bash
+docker compose up --build
+# abre http://localhost:8000
+```
+
+Usa **gunicorn** (servidor WSGI de producción) vía `wsgi.py`. La imagen genera los
+datos de ejemplo en el build y expone el puerto 8000. La configuración (SMTP, etc.)
+se pasa por variables de entorno en `docker-compose.yml`.
+
+---
+
 ## 🧪 Pruebas
 
 ```bash
@@ -198,8 +213,11 @@ pytest
 
 ## 🛠️ Stack técnico
 
-- **Backend:** Python · Flask · pandas · scikit-learn · SQLite · pytest
-- **Frontend:** HTML · CSS · JavaScript · Apache ECharts
+- **Backend:** Python · Flask · gunicorn (WSGI) · pandas · scikit-learn · SQLite · pytest
+- **Frontend:** HTML · CSS · JavaScript · Apache ECharts (SPA con barra lateral, tema claro/oscuro)
+- **Red / VPN:** paramiko (SSH a Mikrotik/RouterOS)
+- **Escritorio:** pywebview · PyInstaller (apps Mac/Windows por GitHub Actions)
+- **Infra:** Docker · docker-compose · GitHub Actions (CI)
 - **Seguridad:** OWASP Top 10 · MITRE ATT&CK · reglas iptables / fail2ban
 
 ---

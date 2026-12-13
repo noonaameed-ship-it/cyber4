@@ -190,7 +190,7 @@ def abrir():
     webbrowser.open(f"http://127.0.0.1:{PUERTO}")
 
 
-if __name__ == "__main__":
+def main():
     if not os.path.exists("datos/access_demo.log"):
         print("Generando dataset de ejemplo...")
         os.system("python3 generar_dataset.py")
@@ -206,3 +206,7 @@ if __name__ == "__main__":
     print("=" * 54)
     threading.Timer(1.2, abrir).start()
     app.run(port=PUERTO, debug=False, threaded=True)
+
+
+if __name__ == "__main__":
+    main()

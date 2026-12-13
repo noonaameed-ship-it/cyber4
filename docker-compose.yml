@@ -1,0 +1,16 @@
+# Cyber4 · orquestación local
+# Levanta la plataforma con:  docker compose up --build
+# Luego abre http://localhost:8000
+services:
+  cyber4:
+    build: .
+    container_name: cyber4
+    ports:
+      - "8000:8000"
+    environment:
+      - CYBER4_PORT=8000
+      # Alertas por correo (opcional): completa con tu cuenta de envío.
+      # - CYBER4_SMTP_HOST=smtp.gmail.com
+      # - CYBER4_SMTP_USER=tucorreo@gmail.com
+      # - CYBER4_SMTP_PASS=xxxxxxxxxxxx
+    restart: unless-stopped
