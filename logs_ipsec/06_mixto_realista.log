@@ -1,0 +1,70 @@
+dec/12 08:00:00 ipsec,info respond new phase 2 190.113.45.10
+dec/12 08:01:21 ipsec,info,account peer authorized 190.113.45.10
+dec/12 08:07:59 ipsec,info respond new phase 2 190.113.45.10
+dec/12 08:08:52 ipsec,info established phase 2 with 190.113.45.10
+dec/12 08:12:51 ipsec,info respond new phase 2 190.113.45.10
+dec/12 08:15:34 ipsec,info new ike2 SA (R): 200.48.225.130[500]-190.113.45.10[500] spi:0xa97766fb
+dec/12 08:21:19 ipsec,info,account peer authorized 190.113.45.10
+dec/12 08:26:00 ipsec,info respond new phase 2 190.113.45.10
+dec/12 08:26:34 ipsec,info established phase 2 with 190.113.45.10
+dec/12 08:33:02 ipsec,info new ike2 SA (R): 200.48.225.130[500]-190.113.45.10[500] spi:0xbb7b738e
+dec/12 08:37:12 ipsec,info initiate new phase 1 (Identity Protection): 200.48.225.130[500]<=>190.113.45.10[500]
+dec/12 08:43:01 ipsec,info respond new phase 2 190.113.45.10
+dec/12 08:48:02 ipsec,info,account peer authorized 190.113.45.10
+dec/12 08:51:54 ipsec,info respond new phase 2 190.113.45.10
+dec/12 08:54:24 ipsec,info respond new phase 2 190.113.45.10
+dec/12 08:58:51 ipsec,info initiate new phase 1 (Identity Protection): 200.48.225.130[500]<=>190.113.45.10[500]
+dec/12 09:00:12 ipsec,info,account peer authorized 190.113.45.10
+dec/12 09:01:10 ipsec,info,account peer authorized 190.113.45.10
+dec/12 09:06:11 ipsec,info,account peer authorized 190.113.45.10
+dec/12 09:10:09 ipsec,info,account peer authorized 190.113.45.10
+dec/12 08:12:00 ipsec,error 45.141.84.12 phase1 negotiation failed due to time up 45.141.84.12[500]
+dec/12 08:12:05 ipsec,error 45.141.84.12 phase1 negotiation failed due to time up 45.141.84.12[500]
+dec/12 08:12:08 ipsec,error peer 45.141.84.12 pre-shared key mismatch
+dec/12 08:12:12 ipsec,error 45.141.84.12 notification INVALID_ID_INFORMATION
+dec/12 08:12:15 ipsec,error peer 45.141.84.12 pre-shared key mismatch
+dec/12 08:12:19 ipsec,error peer 45.141.84.12 pre-shared key mismatch
+dec/12 08:12:25 ipsec,error 45.141.84.12 hash payload mismatch
+dec/12 08:12:26 ipsec,error peer 45.141.84.12 pre-shared key mismatch
+dec/12 08:12:30 ipsec,error 45.141.84.12 notification INVALID_ID_INFORMATION
+dec/12 08:12:34 ipsec,error peer 45.141.84.12 pre-shared key mismatch
+dec/12 08:12:35 ipsec,error 45.141.84.12 notification INVALID_ID_INFORMATION
+dec/12 08:12:36 ipsec,error 45.141.84.12 phase1 negotiation failed due to time up 45.141.84.12[500]
+dec/12 08:12:40 ipsec,error,ike2 45.141.84.12 AUTHENTICATION_FAILED
+dec/12 08:12:42 ipsec,error,ike2 45.141.84.12 AUTHENTICATION_FAILED
+dec/12 08:12:43 ipsec,error 45.141.84.12 hash payload mismatch
+dec/12 08:12:44 ipsec,error,ike2 45.141.84.12 AUTHENTICATION_FAILED
+dec/12 08:12:50 ipsec,error peer 45.141.84.12 pre-shared key mismatch
+dec/12 08:12:56 ipsec,error peer 45.141.84.12 pre-shared key mismatch
+dec/12 08:12:57 ipsec,error 45.141.84.12 phase1 negotiation failed due to time up 45.141.84.12[500]
+dec/12 08:13:00 ipsec,error,ike2 45.141.84.12 AUTHENTICATION_FAILED
+dec/12 08:13:05 ipsec,error peer 45.141.84.12 pre-shared key mismatch
+dec/12 08:13:08 ipsec,error peer 45.141.84.12 pre-shared key mismatch
+dec/12 08:25:00 ipsec,error received broken message from 91.219.236.18[500]
+dec/12 08:25:04 ipsec,error received broken message from 91.219.236.18[500]
+dec/12 08:25:05 ipsec,error 91.219.236.18 failed to pre-process ph1 packet 91.219.236.18[500]
+dec/12 08:25:11 ipsec,error received broken message from 91.219.236.18[500]
+dec/12 08:25:14 ipsec,error 91.219.236.18 failed to pre-process ph1 packet 91.219.236.18[500]
+dec/12 08:25:17 ipsec,error 91.219.236.18 failed to pre-process ph1 packet 91.219.236.18[500]
+dec/12 08:25:23 ipsec,error 91.219.236.18 phase1 negotiation failed 91.219.236.18[4500]
+dec/12 08:25:26 ipsec,error received broken message from 91.219.236.18[500]
+dec/12 08:25:27 ipsec,error 91.219.236.18 phase1 negotiation failed 91.219.236.18[4500]
+dec/12 08:25:29 ipsec,error 91.219.236.18 phase1 negotiation failed 91.219.236.18[4500]
+dec/12 08:25:32 ipsec,error 91.219.236.18 failed to pre-process ph1 packet 91.219.236.18[500]
+dec/12 08:25:34 ipsec,error 91.219.236.18 phase1 negotiation failed 91.219.236.18[4500]
+dec/12 08:40:00 ipsec,error 103.152.118.44 no suitable proposal found
+dec/12 08:40:02 ipsec,error 103.152.118.44 no suitable proposal found
+dec/12 08:40:07 ipsec,error 103.152.118.44 no proposal chosen
+dec/12 08:40:08 ipsec,error 103.152.118.44 no proposal chosen
+dec/12 08:40:12 ipsec,error could not find configuration for 103.152.118.44
+dec/12 08:40:14 ipsec,error 103.152.118.44 no suitable proposal found
+dec/12 08:40:16 ipsec,error 103.152.118.44 no proposal chosen
+dec/12 08:40:19 ipsec,error 103.152.118.44 no suitable proposal found
+dec/12 08:40:22 ipsec,error 103.152.118.44 no suitable proposal found
+dec/12 08:55:00 ipsec,error 185.220.101.5 payload malformed
+dec/12 08:55:03 ipsec,error 185.220.101.5 invalid hash value
+dec/12 08:55:06 ipsec,error 185.220.101.5 parsing packet failed, possible cause: wrong password
+dec/12 08:55:07 ipsec,error 185.220.101.5 invalid hash value
+dec/12 08:55:12 ipsec,error 185.220.101.5 invalid hash value
+dec/12 08:55:15 ipsec,error 185.220.101.5 invalid hash value
+dec/12 08:55:21 ipsec,error 185.220.101.5 invalid hash value

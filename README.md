@@ -28,6 +28,10 @@ desde un dashboard local tipo centro de operaciones de seguridad (SOC).
 - **Alertas por correo (SMTP):** aviso automático ante incidentes críticos.
 - **Monitoreo multi-servidor en vivo:** tráfico en tiempo real con topología de red
   animada; también admite subir tu propio log o cargar 9 escenarios de ejemplo.
+- **Módulo VPN / IPsec (Mikrotik):** se conecta por SSH a tu router RouterOS, trae
+  los logs de IPsec y detecta intrusiones sobre el túnel (fuerza bruta IKE, escaneo a
+  UDP 500/4500, peers no autorizados, paquetes malformados) con reglas de bloqueo
+  listas para RouterOS. Ver sección [Módulo IPsec](#-módulo-vpn--ipsec-mikrotik).
 - **Informe profesional + historial:** informe técnico descargable (HTML) y registro
   de incidentes en SQLite.
 - **100% local:** corre en una laptop, sin enviar datos a la nube.
@@ -67,6 +71,10 @@ Log → Ingesta → Detección (reglas + IA) → Correlación → API (Flask) �
 | `generar_ejemplos.py` | Genera 9 escenarios de log para cargar en el portal. |
 | `agente.py` | Agente de ingesta: envía logs de un servidor a la API (`/api/ingest`). |
 | `config.py` | Configuración central (SMTP, destino de alertas, modo de ingesta). |
+| `motor_ipsec.py` | Motor de detección de intrusiones sobre logs IPsec de RouterOS. |
+| `mikrotik.py` | Conector SSH al Mikrotik: trae los logs de IPsec y peers activos. |
+| `ipsec_web.py` | Página web `/ipsec` del módulo VPN y sus endpoints. |
+| `generar_ejemplos_ipsec.py` | Genera 6 escenarios de log IPsec para probar/demostrar. |
 
 ---
 
@@ -96,6 +104,49 @@ viene configurado. Si no hay SMTP, las alertas quedan registradas en `alertas.lo
 
 ---
 
+---
+
+## 🔐 Módulo VPN / IPsec (Mikrotik)
+
+Analiza las **intrusiones sobre tus túneles IPsec** directamente desde tu router
+Mikrotik. La página se conecta sola por **SSH**, trae los logs de IPsec y los analiza.
+
+**Abre:** `http://127.0.0.1:8000/ipsec` (enlace desde el dashboard).
+
+Escribe **host, usuario y contraseña** de tu router, pulsa *Conectar y analizar* y
+Cyber4 muestra los incidentes IPsec con su técnica MITRE, evidencia y recomendaciones,
+además de **reglas de bloqueo listas para RouterOS**. También puedes *Probar con ejemplo*
+usando los 6 escenarios sintéticos (sin router).
+
+### Qué detecta
+
+| Señal | Técnica MITRE |
+|---|---|
+| Fuerza bruta al IKE / PSK | T1110 |
+| Escaneo a los puertos VPN (UDP 500/4500) | T1046 |
+| Peer no autorizado intentando levantar túnel | T1133 |
+| Paquetes IKE malformados / explotación | T1190 |
+| Flood de negociaciones / caídas (DoS, MITM) | T1499 |
+
+### Requisitos en el router
+
+```routeros
+/ip service enable ssh          # SSH habilitado
+/user add name=cyber4 group=read password=...   # usuario de solo lectura (recomendado)
+```
+
+Y que la laptop donde corre Cyber4 **alcance la IP del router**.
+
+### 🔒 Seguridad de credenciales
+
+- Las credenciales las escribes **tú** en el formulario local; se usan solo para
+  conectarse a **tu** router.
+- **Nunca se suben al repositorio.** Solo se guardan en tu equipo si marcas *"recordar"*,
+  en `credenciales_mikrotik.json` (ignorado por `.gitignore`).
+- La contraseña nunca se devuelve al navegador ni se registra en logs.
+
+---
+
 ## 🧪 Pruebas
 
 ```bash
@@ -118,7 +169,7 @@ pytest
 - Agentes en cada servidor (estilo SIEM tipo Wazuh).
 - Geolocalización de IPs atacantes.
 - Respuesta automática ante ataques críticos.
-- **Módulo IPsec/VPN:** análisis de intrusiones sobre túneles IPsec (Mikrotik/RouterOS).
+- Módulo IPsec/VPN: bloqueo automático en el router vía API (hoy genera las reglas).
 
 ---
 

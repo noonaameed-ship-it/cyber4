@@ -1,0 +1,28 @@
+dec/12 08:00:00 ipsec,info respond new phase 2 190.113.45.10
+dec/12 08:02:28 ipsec,info new ike2 SA (R): 200.48.225.130[500]-190.113.45.10[500] spi:0x03edb920
+dec/12 08:09:03 ipsec,info initiate new phase 1 (Identity Protection): 200.48.225.130[500]<=>190.113.45.10[500]
+dec/12 08:13:11 ipsec,info new ike2 SA (R): 200.48.225.130[500]-190.113.45.10[500] spi:0xa66d58b5
+dec/12 08:19:07 ipsec,info established phase 2 with 190.113.45.10
+dec/12 08:23:46 ipsec,info respond new phase 2 190.113.45.10
+dec/12 08:26:03 ipsec,info respond new phase 2 190.113.45.10
+dec/12 08:29:20 ipsec,info new ike2 SA (R): 200.48.225.130[500]-190.113.45.10[500] spi:0xd644de2f
+dec/12 08:29:47 ipsec,info new ike2 SA (R): 200.48.225.130[500]-190.113.45.10[500] spi:0xe13e213e
+dec/12 08:33:47 ipsec,info,account peer authorized 190.113.45.10
+dec/12 08:39:47 ipsec,info established phase 2 with 190.113.45.10
+dec/12 08:44:02 ipsec,info,account peer authorized 190.113.45.10
+dec/12 08:10:00 ipsec,error could not find configuration for 103.152.118.44
+dec/12 08:10:03 ipsec,error respond new phase 1 from unknown peer 103.152.118.44[500]
+dec/12 08:10:06 ipsec,error 103.152.118.44 no proposal chosen
+dec/12 08:10:07 ipsec,error respond new phase 1 from unknown peer 103.152.118.44[500]
+dec/12 08:10:11 ipsec,error respond new phase 1 from unknown peer 103.152.118.44[500]
+dec/12 08:10:16 ipsec,error could not find configuration for 103.152.118.44
+dec/12 08:10:17 ipsec,error 103.152.118.44 no proposal chosen
+dec/12 08:10:18 ipsec,error respond new phase 1 from unknown peer 103.152.118.44[500]
+dec/12 08:10:23 ipsec,error 103.152.118.44 no proposal chosen
+dec/12 08:10:25 ipsec,error respond new phase 1 from unknown peer 103.152.118.44[500]
+dec/12 08:10:26 ipsec,error 103.152.118.44 no suitable proposal found
+dec/12 08:10:32 ipsec,error 103.152.118.44 no proposal chosen
+dec/12 08:10:33 ipsec,error 103.152.118.44 no proposal chosen
+dec/12 08:10:34 ipsec,error 103.152.118.44 no suitable proposal found
+dec/12 08:10:39 ipsec,error could not find configuration for 103.152.118.44
+dec/12 08:10:45 ipsec,error 103.152.118.44 no proposal chosen

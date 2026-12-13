@@ -1,0 +1,48 @@
+dec/12 08:00:00 ipsec,info new ike2 SA (R): 200.48.225.130[500]-190.113.45.10[500] spi:0x2a96fb1a
+dec/12 08:03:45 ipsec,info initiate new phase 1 (Identity Protection): 200.48.225.130[500]<=>190.113.45.10[500]
+dec/12 08:10:06 ipsec,info established phase 2 with 190.113.45.10
+dec/12 08:16:15 ipsec,info established phase 2 with 190.113.45.10
+dec/12 08:17:52 ipsec,info new ike2 SA (R): 200.48.225.130[500]-190.113.45.10[500] spi:0x2d1c9af0
+dec/12 08:20:10 ipsec,info,account peer authorized 190.113.45.10
+dec/12 08:25:31 ipsec,info,account peer authorized 190.113.45.10
+dec/12 08:25:53 ipsec,info,account peer authorized 190.113.45.10
+dec/12 08:27:17 ipsec,info initiate new phase 1 (Identity Protection): 200.48.225.130[500]<=>190.113.45.10[500]
+dec/12 08:31:30 ipsec,info initiate new phase 1 (Identity Protection): 200.48.225.130[500]<=>190.113.45.10[500]
+dec/12 08:05:00 ipsec,error 45.141.84.12 notification INVALID_ID_INFORMATION
+dec/12 08:05:06 ipsec,error 45.141.84.12 notification INVALID_ID_INFORMATION
+dec/12 08:05:07 ipsec,error,ike2 45.141.84.12 AUTHENTICATION_FAILED
+dec/12 08:05:08 ipsec,error peer 45.141.84.12 pre-shared key mismatch
+dec/12 08:05:09 ipsec,error 45.141.84.12 phase1 negotiation failed due to time up 45.141.84.12[500]
+dec/12 08:05:14 ipsec,error 45.141.84.12 phase1 negotiation failed due to time up 45.141.84.12[500]
+dec/12 08:05:19 ipsec,error 45.141.84.12 phase1 negotiation failed due to time up 45.141.84.12[500]
+dec/12 08:05:25 ipsec,error peer 45.141.84.12 pre-shared key mismatch
+dec/12 08:05:30 ipsec,error peer 45.141.84.12 pre-shared key mismatch
+dec/12 08:05:31 ipsec,error 45.141.84.12 notification INVALID_ID_INFORMATION
+dec/12 08:05:35 ipsec,error peer 45.141.84.12 pre-shared key mismatch
+dec/12 08:05:36 ipsec,error peer 45.141.84.12 pre-shared key mismatch
+dec/12 08:05:40 ipsec,error,ike2 45.141.84.12 AUTHENTICATION_FAILED
+dec/12 08:05:42 ipsec,error 45.141.84.12 hash payload mismatch
+dec/12 08:05:48 ipsec,error 45.141.84.12 hash payload mismatch
+dec/12 08:05:53 ipsec,error peer 45.141.84.12 pre-shared key mismatch
+dec/12 08:05:59 ipsec,error peer 45.141.84.12 pre-shared key mismatch
+dec/12 08:06:01 ipsec,error peer 45.141.84.12 pre-shared key mismatch
+dec/12 08:06:06 ipsec,error 45.141.84.12 hash payload mismatch
+dec/12 08:06:08 ipsec,error 45.141.84.12 notification INVALID_ID_INFORMATION
+dec/12 08:06:13 ipsec,error 45.141.84.12 notification INVALID_ID_INFORMATION
+dec/12 08:06:16 ipsec,error,ike2 45.141.84.12 AUTHENTICATION_FAILED
+dec/12 08:06:20 ipsec,error peer 45.141.84.12 pre-shared key mismatch
+dec/12 08:06:22 ipsec,error 45.141.84.12 phase1 negotiation failed due to time up 45.141.84.12[500]
+dec/12 08:06:24 ipsec,error peer 45.141.84.12 pre-shared key mismatch
+dec/12 08:06:29 ipsec,error 45.141.84.12 hash payload mismatch
+dec/12 08:06:33 ipsec,error peer 45.141.84.12 pre-shared key mismatch
+dec/12 08:06:37 ipsec,error,ike2 45.141.84.12 AUTHENTICATION_FAILED
+dec/12 08:06:43 ipsec,error peer 45.141.84.12 pre-shared key mismatch
+dec/12 08:06:47 ipsec,error 45.141.84.12 notification INVALID_ID_INFORMATION
+dec/12 08:06:49 ipsec,error 45.141.84.12 phase1 negotiation failed due to time up 45.141.84.12[500]
+dec/12 08:06:55 ipsec,error,ike2 45.141.84.12 AUTHENTICATION_FAILED
+dec/12 08:06:57 ipsec,error 45.141.84.12 hash payload mismatch
+dec/12 08:06:58 ipsec,error 45.141.84.12 phase1 negotiation failed due to time up 45.141.84.12[500]
+dec/12 08:07:00 ipsec,error,ike2 45.141.84.12 AUTHENTICATION_FAILED
+dec/12 08:07:02 ipsec,error peer 45.141.84.12 pre-shared key mismatch
+dec/12 08:07:07 ipsec,error peer 45.141.84.12 pre-shared key mismatch
+dec/12 08:07:13 ipsec,error peer 45.141.84.12 pre-shared key mismatch

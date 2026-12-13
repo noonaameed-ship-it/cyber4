@@ -17,11 +17,14 @@ import generar_dashboard as gen
 import mitigacion, alertas, reporte, motor
 import pandas as pd
 from motor_vivo import MotorVivo
+import ipsec_web   # módulo VPN / IPsec (Mikrotik)
 
 app = Flask(__name__)
 ESTADO = {"modo": "vivo", "log": None}
 PUERTO = int(os.environ.get("CYBER4_PORT", "8000"))
 VIVO = MotorVivo()
+
+ipsec_web.registrar(app)   # añade /ipsec y /api/ipsec/*
 
 
 def _revisar_alertas(data):
@@ -187,10 +190,14 @@ if __name__ == "__main__":
     if not os.path.exists("datos/access_demo.log"):
         print("Generando dataset de ejemplo...")
         os.system("python3 generar_dataset.py")
+    if not os.path.isdir("logs_ipsec"):
+        print("Generando logs IPsec de ejemplo...")
+        os.system("python3 generar_ejemplos_ipsec.py")
     VIVO.iniciar()
     print("=" * 54)
     print(" 🛡️  Cyber4 · SOC en vivo")
-    print(f" Abriendo en  http://127.0.0.1:{PUERTO}")
+    print(f" Web   http://127.0.0.1:{PUERTO}")
+    print(f" VPN   http://127.0.0.1:{PUERTO}/ipsec   (análisis IPsec/Mikrotik)")
     print(" Monitoreo en tiempo real activo · Ctrl+C para detener")
     print("=" * 54)
     threading.Timer(1.2, abrir).start()

@@ -17,6 +17,7 @@ cyber4_reglas_bloqueo.txt
 
 # Config con credenciales (no subir secretos)
 # config.py   <-- descomenta si guardas credenciales reales aquí
+credenciales_mikrotik.json
 
 # SO / editor
 .DS_Store
@@ -28,3 +29,4 @@ Thumbs.db
 *.tmp
 *.log
 !logs_ejemplo/*.log
+!logs_ipsec/*.log
