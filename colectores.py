@@ -65,8 +65,10 @@ class ReceptorSyslog:
         while self.activo:
             try:
                 data, _ = self._sock.recvfrom(8192)
+            except socket.timeout:
+                continue            # sin datos en 1s: seguir escuchando (no cerrar)
             except OSError:
-                break
+                break               # socket cerrado de verdad (detener)
             for raw in data.decode("utf-8", "ignore").splitlines():
                 if raw.strip():
                     self.buffer.append(self._normalizar(raw))
