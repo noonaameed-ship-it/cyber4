@@ -30,6 +30,29 @@ def _snapshot_real():
     from collections import Counter
     r = colectores.SYSLOG.analizar(vendor="auto")
     st = r["stats"]
+    NOMBRE_DEV = {"mikrotik": "Mikrotik", "fortigate": "FortiGate", "aruba": "Aruba CX",
+                  "esxi": "VMware ESXi", "cisco": "Cisco", "paloalto": "Palo Alto",
+                  "pfsense": "pfSense", "windows": "Windows", "strongswan": "strongSwan",
+                  "generico": "Equipo"}
+    # activos = TUS equipos reales (los que mandan syslog), por su IP de origen
+    fuentes_ip = r["contexto"].get("fuentes_ip", {})
+    try:
+        import inventario
+        inv = inventario.cargar()
+    except Exception:
+        inv = {}
+    ip2dev = {d.get("ip"): n for n, d in inv.items() if d.get("ip")}
+    activos_real = []
+    for ip, cnt in sorted(fuentes_ip.items(), key=lambda x: -x[1]):
+        nombre = ip2dev.get(ip) or ip        # nombre del inventario o la IP
+        activos_real.append({"nombre": nombre, "ip": ip, "peticiones": cnt,
+                             "ataques": 0, "incidentes": 0, "criticos": 0,
+                             "salud": 100, "estado": "Sensando"})
+    if not activos_real:                      # fallback: por fabricante detectado
+        for v, cnt in r["contexto"].get("vendores", {}).items():
+            activos_real.append({"nombre": NOMBRE_DEV.get(v, v), "peticiones": cnt,
+                                 "ataques": 0, "incidentes": 0, "criticos": 0,
+                                 "salud": 100, "estado": "Sensando"})
 
     def mapinc(i):
         rec = i.get("recomendacion", [])
@@ -66,7 +89,7 @@ def _snapshot_real():
                       "incidentes": len(incidentes), "criticos": crit,
                       "ips": len({i["ip"] for i in incidentes}), "health": health},
             "incidentes": incidentes, "por_tipo": dict(por_tipo), "timeline": [],
-            "anomalas": [], "feed": [], "mitre": mitre, "activos": [],
+            "anomalas": [], "feed": [], "mitre": mitre, "activos": activos_real,
             "bloqueadas": bloq, "recibidas": rec_st.get("recibidas", 0),
             "receptor_activo": rec_st.get("activo", False),
             "vendores": r["contexto"].get("vendores", {})}

@@ -39,6 +39,7 @@ class ReceptorSyslog:
         self.activo = False
         self._sock = None
         self._hilo = None
+        self.fuentes = {}          # IP de origen del syslog -> nº de datagramas (tus equipos)
 
     @staticmethod
     def _normalizar(datagrama: str) -> str:
@@ -61,18 +62,28 @@ class ReceptorSyslog:
             hora = datetime.now().strftime("%H:%M:%S")
         return f"{hora} {host} {s}".strip()
 
+    # Ruido rutinario que NO es ataque (debug del túnel sano); se ignora.
+    _RUIDO = re.compile(r"ipsec,debug|,debug,packet|adding payload|"
+                        r"processing payload|outgoing plain packet|"
+                        r"received packet|KA ", re.I)
+
+    def _aceptar(self, linea):
+        return not self._RUIDO.search(linea)
+
     def _loop(self):
         while self.activo:
             try:
-                data, _ = self._sock.recvfrom(8192)
+                data, addr = self._sock.recvfrom(8192)
             except socket.timeout:
                 continue            # sin datos en 1s: seguir escuchando (no cerrar)
             except OSError:
                 break               # socket cerrado de verdad (detener)
+            src = addr[0] if addr else "?"
             for raw in data.decode("utf-8", "ignore").splitlines():
-                if raw.strip():
+                if raw.strip() and self._aceptar(raw):
                     self.buffer.append(self._normalizar(raw))
                     self.recibidas += 1
+                    self.fuentes[src] = self.fuentes.get(src, 0) + 1
 
     def iniciar(self, puerto=5514):
         if self.activo:
@@ -108,10 +119,17 @@ class ReceptorSyslog:
     def inyectar(self, lineas):
         """Mete líneas directamente al buffer (prueba sin red/firewall)."""
         for raw in lineas:
-            if raw and raw.strip():
+            if raw and raw.strip() and self._aceptar(raw):
                 self.buffer.append(self._normalizar(raw))
                 self.recibidas += 1
         return len(lineas)
+
+    def limpiar(self):
+        """Vacía el buffer y reinicia el contador (para resetear entre demos)."""
+        self.buffer.clear()
+        self.recibidas = 0
+        self.fuentes = {}
+        return {"ok": True}
 
     def analizar(self, servidor="syslog", vendor="auto"):
         import vendors
@@ -125,7 +143,7 @@ class ReceptorSyslog:
             por_vendor[v] = por_vendor.get(v, 0) + 1
         return {"contexto": {"identidad": servidor, "peers_activos": [],
                              "fuente": "syslog", "vendor": vend,
-                             "vendores": por_vendor,
+                             "vendores": por_vendor, "fuentes_ip": dict(self.fuentes),
                              "recibidas": self.recibidas},
                 "stats": stats, "eventos": eventos,
                 "incidentes": incidentes, "lineas": lns}

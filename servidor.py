@@ -228,6 +228,12 @@ def api_syslog_demo():
     return jsonify({"ok": True, "inyectadas": n})
 
 
+@app.route("/api/ipsec/syslog/limpiar", methods=["POST"])
+def api_syslog_limpiar():
+    import colectores
+    return jsonify(colectores.SYSLOG.limpiar())
+
+
 @app.route("/api/ipsec/syslog/estado")
 def api_syslog_estado():
     import colectores, ipsec_web
