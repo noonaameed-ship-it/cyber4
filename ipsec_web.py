@@ -382,10 +382,11 @@ ul{margin:6px 0 2px 18px}li{margin:3px 0;font-size:13px}
       Cyber4 <b>auto-detecta el fabricante</b> y normaliza. Arranca el receptor y configura tu equipo:</p>
     <div class=row style="margin-top:4px">
       <div><label>Fabricante</label><select id=sysVendor style="max-width:200px">
-        <option value=auto>Auto-detectar</option><option value=fortigate>FortiGate</option>
+        <option value=auto>Auto-detectar (todos)</option><option value=fortigate>FortiGate</option>
         <option value=mikrotik>Mikrotik</option><option value=aruba>Aruba CX</option>
         <option value=esxi>VMware ESXi</option><option value=cisco>Cisco ASA/IOS</option>
-        <option value=strongswan>strongSwan/Linux</option></select></div>
+        <option value=paloalto>Palo Alto</option><option value=pfsense>pfSense</option>
+        <option value=windows>Windows</option><option value=strongswan>strongSwan/Linux</option></select></div>
       <div><label>Puerto de escucha (UDP)</label><input id=sysPort value="5514" style="max-width:120px"></div>
       <button id=btnSysOn onclick="syslogOn()" style='display:inline-flex;align-items:center;gap:7px'><svg viewBox='0 0 24 24' width=14 height=14 fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d='M8 5v14l11-7z' fill='currentColor' stroke='none' /></svg>Iniciar receptor</button>
       <button id=btnSysOff onclick="syslogOff()" class=sec>Detener</button>
@@ -470,7 +471,7 @@ async function syslogOn(){const puerto=q('#sysPort').value||5514;
   if(sysTimer)clearInterval(sysTimer);sysTimer=setInterval(syslogPoll,2500);syslogPoll();}
 async function syslogOff(){if(sysTimer){clearInterval(sysTimer);sysTimer=null;}
   await fetch('/api/ipsec/syslog/detener',{method:'POST'});setMsg('#msgSyslog','Receptor detenido.');}
-const VNOM={fortigate:'FortiGate',mikrotik:'Mikrotik',aruba:'Aruba CX',esxi:'VMware ESXi',cisco:'Cisco',strongswan:'strongSwan',generico:'Genérico'};
+const VNOM={fortigate:'FortiGate',mikrotik:'Mikrotik',aruba:'Aruba CX',esxi:'VMware ESXi',cisco:'Cisco',paloalto:'Palo Alto',pfsense:'pfSense',windows:'Windows',strongswan:'strongSwan',generico:'Genérico'};
 async function syslogPoll(){const v=q('#sysVendor')?q('#sysVendor').value:'auto';
   const r=await fetch('/api/ipsec/syslog/estado?vendor='+encodeURIComponent(v));const d=await r.json();
   const st=d.receptor||{};setMsg('#msgSyslog','UDP '+(st.puerto||'—')+' · recibidas '+(st.recibidas||0)+' · en buffer '+(st.en_buffer||0));

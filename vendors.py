@@ -29,7 +29,13 @@ def detectar_vendor(lineas):
     muestra = "\n".join(lineas[:40]).lower()
     if re.search(r"\bdevname=|\blogid=|type=\"?event\"?|subtype=\"?vpn\"?", muestra):
         return "fortigate"
-    if "%asa-" in muestra or "%crypto" in muestra or "%ike" in muestra:
+    if "filterlog" in muestra or "pf:" in muestra:
+        return "pfsense"
+    if ",threat," in muestra or ",traffic," in muestra or "pan-os" in muestra or "paloalto" in muestra:
+        return "paloalto"
+    if re.search(r"eventid[=: ]?4\d{3}|microsoft-windows-security|an account failed to log on", muestra):
+        return "windows"
+    if "%asa-" in muestra or "%crypto" in muestra or "%ike" in muestra or re.search(r"%\w+-\d-", muestra):
         return "cisco"
     if "charon" in muestra or "strongswan" in muestra or "racoon" in muestra:
         return "strongswan"
@@ -149,7 +155,56 @@ def _generico(linea):
     return _ev(hora, ip, puerto, cat, linea.strip(), "generico")
 
 
+# ───────────────────────── Palo Alto (PAN-OS) ─────────────────────────
+def _paloalto(linea):
+    low = linea.lower()
+    ip = _IP.search(linea).group(1) if _IP.search(linea) else ""
+    hora = (_HORA.search(linea).group(1) if _HORA.search(linea) else "")
+    cat = "informativo"
+    if ",threat," in low or "vulnerability" in low or "spyware" in low:
+        cat = "exploit_malformado"
+    elif re.search(r"brute|auth.*fail|login", low):
+        cat = "auth_fallida"
+    elif ("deny" in low or "drop" in low) and ("scan" in low or "recon" in low):
+        cat = "escaneo_vpn"
+    elif "deny" in low or "drop" in low:
+        cat = "negociacion_fallida"
+    if cat == "informativo":
+        return None
+    return _ev(hora, ip, "", cat, linea.strip()[:200], "paloalto")
+
+
+# ───────────────────────── pfSense (filterlog) ─────────────────────────
+def _pfsense(linea):
+    low = linea.lower()
+    if "filterlog" not in low and "block" not in low:
+        return None
+    ips = _IP.findall(linea)
+    ip = ips[0] if ips else ""
+    hora = (_HORA.search(linea).group(1) if _HORA.search(linea) else "")
+    cat = "escaneo_vpn" if "block" in low else "informativo"
+    if cat == "informativo":
+        return None
+    return _ev(hora, ip, "", cat, linea.strip()[:200], "pfsense")
+
+
+# ───────────────────────── Windows (Security event log) ─────────────────────────
+def _windows(linea):
+    low = linea.lower()
+    ip = _IP.search(linea).group(1) if _IP.search(linea) else ""
+    hora = (_HORA.search(linea).group(1) if _HORA.search(linea) else "")
+    cat = "informativo"
+    if "4625" in linea or "failed to log on" in low or "logon failure" in low:
+        cat = "auth_fallida"
+    elif "4740" in linea or "account was locked" in low:
+        cat = "auth_fallida"
+    if cat == "informativo":
+        return None
+    return _ev(hora, ip, "3389", cat, linea.strip()[:200], "windows")
+
+
 _PARSERS = {"fortigate": _fortigate, "cisco": _cisco, "strongswan": _strongswan,
+            "paloalto": _paloalto, "pfsense": _pfsense, "windows": _windows,
             "aruba": _generico, "esxi": _generico, "generico": _generico}
 
 
