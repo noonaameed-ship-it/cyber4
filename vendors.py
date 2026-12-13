@@ -142,7 +142,8 @@ def _generico(linea):
     hora = (_HORA.search(linea).group(1) if _HORA.search(linea) else "")
     cat = "informativo"
     if re.search(r"failed password|authentication fail|invalid user|login incorrect|"
-                 r"login failure|access denied|auth.*fail|failed login|"
+                 r"login failure|login failed|access denied|auth.*fail|failed login|"
+                 r"sec_login|login_failed|ssh2?_.*fail|%ssh.*fail|aaa.*fail|"
                  r"user .* from .* via (ssh|telnet|winbox|ftp)|bad password", low):
         cat = "auth_fallida"
         if re.search(r"via (ssh)", low):
@@ -251,6 +252,8 @@ def normalizar(lineas, vendor="auto"):
             mikro.append(ln)
             continue
         e = _PARSERS.get(v, _generico)(ln)
+        if e is None and v != "generico":
+            e = _generico(ln)         # 2ª pasada: ataques generales (login fallido, escaneo)
         if e:
             e["vendor"] = v           # etiqueta el fabricante real (aruba/esxi/cisco…)
             eventos.append(e)
