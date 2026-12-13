@@ -50,7 +50,23 @@ def registrar(app, vivo):
     def api_panel():
         data = vivo.snapshot()
         geo = geoip.puntos_de_incidentes(data.get("incidentes", []))
-        return jsonify({"web": data, "geo": geo, "sede": geoip.SEDE})
+        try:
+            import inventario
+            for i in data.get("incidentes", []):
+                inventario.enriquecer_incidente(i)
+            inv = inventario.cargar()
+        except Exception:
+            inv = {}
+        return jsonify({"web": data, "geo": geo, "sede": geoip.SEDE, "inventario": inv})
+
+    @app.route("/api/inventario", methods=["GET", "POST"])
+    def api_inventario():
+        import inventario
+        if request.method == "POST":
+            d = request.get_json(force=True, silent=True) or {}
+            ok = inventario.guardar(d)
+            return jsonify({"ok": ok, "inventario": inventario.cargar()})
+        return jsonify({"inventario": inventario.cargar()})
 
 
 _PAGINA = r"""<!doctype html><html lang=es><head><meta charset=utf-8>
@@ -344,6 +360,12 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
             <button onclick="saveWebhook()" style="background:var(--acc);color:#04121a;border:0;border-radius:9px;padding:9px 16px;font-weight:700;font-size:13px;cursor:pointer">Guardar</button>
             <button onclick="testWebhook()" style="background:var(--panel2);color:var(--ink);border:1px solid var(--line2);border-radius:9px;padding:9px 16px;font-weight:600;font-size:13px;cursor:pointer">Probar</button>
             <span id=whMsg style="color:var(--mut);font-size:12px"></span></div></div>
+        <div class="card col12"><h3>Inventario de activos <span class=tag style=margin-left:8px>enriquece los incidentes</span></h3>
+          <p style="color:var(--mut);font-size:12.5px;margin:0 0 10px">Mapea cada equipo a su área, dueño y criticidad. Los incidentes mostrarán el activo afectado con su contexto. Edita el JSON y guarda.</p>
+          <div id=invTabla style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px"></div>
+          <textarea id=invJson style="width:100%;min-height:150px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:10px;color:var(--ink);font-family:ui-monospace,monospace;font-size:12px"></textarea>
+          <button onclick="saveInv()" style="margin-top:8px;background:var(--acc);color:#04121a;border:0;border-radius:9px;padding:9px 16px;font-weight:700;font-size:13px;cursor:pointer">Guardar inventario</button>
+          <span id=invMsg style="margin-left:10px;color:var(--mut);font-size:12px"></span></div>
         <div class="card col12"><h3>Servidores monitoreados</h3><div id=cfgServers style="display:flex;gap:8px;flex-wrap:wrap"></div></div>
       </div>
     </section>
@@ -378,7 +400,7 @@ function go(s){cur=s;
   if(s==='vpn'&&!vpnLoaded){ce('vpnFrame').src='/ipsec?embed=1&theme='+(document.documentElement.getAttribute('data-theme')||'dark');vpnLoaded=true;}
   if(s==='mapa')setTimeout(initMapa,30);
   if(s==='historial')histLoad();
-  if(s==='config')cfgLoad();
+  if(s==='config'){cfgLoad();invLoad();}
   render(); setTimeout(()=>Object.values(C).forEach(c=>{try{c.resize()}catch(e){}}),60);}
 /* sonido de alerta */
 let sndOn=false,ac=null;
@@ -396,6 +418,13 @@ function saveCfg(){const u={};document.querySelectorAll('#cfgUmbrales input').fo
   fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({umbrales:u})}).then(r=>r.json()).then(()=>{ce('cfgMsg').textContent='Guardado ✓';setTimeout(()=>ce('cfgMsg').textContent='',2500);});}
 function testAlert(){ce('cfgAlertMsg').textContent='Enviando…';fetch('/api/test-alerta').then(r=>r.json()).then(d=>{ce('cfgAlertMsg').textContent='Listo — revisa tu correo o alertas.log';}).catch(()=>ce('cfgAlertMsg').textContent='Error');}
 /* replay del ataque */
+function invLoad(){fetch('/api/inventario').then(r=>r.json()).then(d=>{const inv=d.inventario||{};
+  if(ce('invJson'))ce('invJson').value=JSON.stringify(inv,null,2);
+  const t=ce('invTabla');if(t)t.innerHTML=Object.entries(inv).map(([k,v])=>{const col=v.criticidad==='Crítica'?'#ff5d6e':v.criticidad==='Alta'?'#ffb340':'var(--mut)';
+    return `<div style="display:flex;gap:10px;align-items:center;font-size:12.5px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 11px"><b class=mono style="min-width:90px">${esc(k)}</b><span style="color:var(--mut);min-width:90px">${esc(v.ip||'')}</span><span>${esc(v.tipo||'')}</span><span style="color:var(--mut)">· ${esc(v.area||'')} · ${esc(v.dueno||'')}</span><span class=pill style="background:${col}22;color:${col};margin-left:auto">${esc(v.criticidad||'')}</span></div>`;}).join('');});}
+function saveInv(){let data;try{data=JSON.parse(ce('invJson').value);}catch(e){ce('invMsg').textContent='JSON inválido';return;}
+  ce('invMsg').textContent='Guardando…';
+  fetch('/api/inventario',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(r=>r.json()).then(d=>{ce('invMsg').textContent=d.ok?'Guardado ✓':'No se pudo guardar';invLoad();}).catch(()=>ce('invMsg').textContent='Error');}
 function saveWebhook(){const u=ce('cfgWebhook').value.trim();ce('whMsg').textContent='Guardando…';
   fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({webhook_url:u})}).then(r=>r.json()).then(d=>{ce('whMsg').textContent=d.webhook_ok?'Webhook activo ✓':'Webhook vacío';cfgLoad();}).catch(()=>ce('whMsg').textContent='Error');}
 function testWebhook(){ce('whMsg').textContent='Enviando prueba…';fetch('/api/webhook/test').then(r=>r.json()).then(d=>{ce('whMsg').textContent=d.ok?('Enviado ✓'+(d.status?(' ('+d.status+')'):'')):('No se pudo enviar: '+(d.motivo||'error'));}).catch(()=>ce('whMsg').textContent='Error de red');}
@@ -818,6 +847,7 @@ function openInc(idx){const i=D.web.incidentes[idx];if(!i)return;const col=SEV[i
     <div style="display:flex;gap:14px;align-items:center;margin:14px 0 4px;flex-wrap:wrap">
       <div style="display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 14px"><div style="font-size:26px;font-weight:800;color:${R.banda[1]};line-height:1">${R.score}</div><div><div style="font-size:9.5px;color:var(--mut)">RIESGO / 100</div><span class=pill style="background:${R.banda[1]}22;color:${R.banda[1]};font-size:10px">${R.banda[0]}</span></div></div>
       <div style="font-size:12.5px"><div style="color:var(--mut);font-size:9.5px;text-transform:uppercase;letter-spacing:.5px">Reputación (threat-intel local)</div><b style="color:${R.rep.etq[1]}">${R.rep.etq[0]}</b>${R.rep.listas.length?' · <span style=color:var(--mut)>'+R.rep.listas.map(esc).join(' · ')+'</span>':''}</div>
+      ${i.activo?`<div style="font-size:12.5px"><div style="color:var(--mut);font-size:9.5px;text-transform:uppercase;letter-spacing:.5px">Activo afectado</div><b style="color:var(--ink)">${esc(i.activo.nombre)}</b> · ${esc(i.activo.tipo||'')} · área ${esc(i.activo.area||'—')} · <span style="color:${i.activo.criticidad==='Crítica'?'#ff5d6e':i.activo.criticidad==='Alta'?'#ffb340':'var(--mut)'}">criticidad ${esc(i.activo.criticidad||'—')}</span> · dueño ${esc(i.activo.dueno||'—')}</div>`:''}
     </div>
     <div class=actbtns><button class="ab block ${bl?'done':''}" onclick="blockInc('${i.ip}')">${bl?'IP bloqueada':'Bloquear esta IP'}</button><button class="ab rules" onclick="location.href='/descargar/reglas?ip=${encodeURIComponent(i.ip)}'">Reglas de bloqueo</button><button class="ab rules" onclick="exportarCaso(${idx})">Exportar caso (JSON)</button></div>
     ${kcHTML(i)}

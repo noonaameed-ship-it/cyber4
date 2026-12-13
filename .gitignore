@@ -36,3 +36,4 @@ Thumbs.db
 !logs_ejemplo/*.log
 !logs_ipsec/*.log
 historial.db
+inventario.json

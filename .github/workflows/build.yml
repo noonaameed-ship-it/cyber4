@@ -49,7 +49,7 @@ jobs:
           --collect-all paramiko --collect-all webview
           --hidden-import generar_dataset --hidden-import generar_ejemplos_ipsec
           --hidden-import webhook --hidden-import nube --hidden-import colectores
-          --hidden-import vendors --hidden-import respuesta
+          --hidden-import vendors --hidden-import respuesta --hidden-import inventario
           --add-data "echarts.min.js${{ matrix.sep }}."
           --add-data "world.json${{ matrix.sep }}."
           --add-data "media${{ matrix.sep }}media"
