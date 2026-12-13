@@ -96,6 +96,7 @@ main{flex:1;min-width:0;display:flex;flex-direction:column;height:100vh;overflow
 @keyframes pl{0%{box-shadow:0 0 0 0 rgba(52,211,153,.5)}70%{box-shadow:0 0 0 7px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
 .tbtn{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--mut);cursor:pointer;font-size:15px;display:grid;place-items:center}
 .tbtn:hover{color:var(--ink)}
+.tbtn.on{color:#04121a;background:var(--acc);border-color:var(--acc)}
 .scroll{flex:1;overflow:auto;padding:22px 26px}
 .sec{display:none}.sec.on{display:block;animation:fade .32s ease}
 @keyframes fade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -215,6 +216,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
       <div class=chip>⚡ <b><span id=cEps>0</span>/s</b></div>
       <div class=chip>Nivel <b id=cLevel>—</b></div>
       <div class=live><span class=pulse></span>EN VIVO</div>
+      <button class=tbtn id=presoBtn onclick="togglePreso()" title="Modo presentación (rota vistas solo)">▶</button>
       <button class=tbtn onclick="toggleFs()" title="Pantalla completa (war-room)">⛶</button>
       <button class=tbtn id=palBtn onclick="cyclePal()" title="Cambiar paleta">◑</button>
       <button class=tbtn id=themeBtn onclick="toggleTheme()" title="Tema">☾</button>
@@ -387,6 +389,10 @@ function applyTheme(t){const light=t==='light';document.documentElement.setAttri
   Object.values(C).forEach(c=>{try{c.dispose()}catch(e){}});C={};mapReady=false;render();if(cur==='mapa')setTimeout(initMapa,20);}
 function toggleTheme(){applyTheme(document.documentElement.getAttribute('data-theme')==='light'?'dark':'light');}
 function toggleFs(){try{if(document.fullscreenElement){document.exitFullscreen();}else{document.documentElement.requestFullscreen();}}catch(e){}}
+let presento=false,presoT=null,presoI=0;const PRESO=['mapa','web','consola','resumen','mitre'];
+function presoStep(){if(!presento)return;go(PRESO[presoI%PRESO.length]);presoI++;presoT=setTimeout(presoStep,8000);}
+function togglePreso(){presento=!presento;const b=ce('presoBtn');if(b)b.classList.toggle('on',presento);
+  if(presento){b.textContent='⏸';presoI=0;presoStep();}else{b.textContent='▶';clearTimeout(presoT);}}
 (function(){let t='dark';try{t=localStorage.getItem('c4theme')||'dark'}catch(e){}document.documentElement.setAttribute('data-theme',t);const b=ce('themeBtn');if(b)b.textContent=t==='light'?'☀':'☾';})();
 /* ticker de amenazas */
 function ticker(inc,ipP){const el=ce('tickerIn');if(!el)return;
@@ -491,6 +497,10 @@ h2{font-size:34px;font-weight:800;letter-spacing:-.6px;margin:10px 0 10px}
 .band h2{margin-bottom:10px}.band p{color:var(--mut);margin-bottom:24px}
 footer{border-top:1px solid var(--line);padding:26px 0;color:var(--mut);font-size:13px;display:flex;gap:16px;flex-wrap:wrap;align-items:center}
 footer .sp{margin-left:auto}
+.mascot{position:absolute;top:-62px;right:22px;width:112px;text-align:center;z-index:3;animation:fl 5s ease-in-out infinite}
+.mascot svg{width:92px;height:92px;filter:drop-shadow(0 0 10px rgba(79,217,255,.45))}
+.bubble{display:inline-block;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:11.5px;color:var(--acc);margin-bottom:6px;white-space:nowrap;font-family:ui-monospace,monospace}
+@media(max-width:920px){.mascot{display:none}}
 </style></head><body>
 <div class=bgfx></div>
 <div class=wrap>
@@ -521,6 +531,20 @@ footer .sp{margin-left:auto}
       <p class=note>Corre en tu laptop, sin enviar datos a la nube. Open source en GitHub.</p>
     </div>
     <div class=mock>
+      <div class=mascot>
+        <div class=bubble>SOC activo ◉</div>
+        <svg viewBox="0 0 120 120" fill=none>
+          <line x1=60 y1=14 x2=60 y2=30 stroke=#4fd9ff stroke-width=3 stroke-linecap=round />
+          <circle cx=60 cy=10 r=5 fill=#4fd9ff />
+          <rect x=28 y=30 width=64 height=56 rx=16 fill=#0e1119 stroke=#4fd9ff stroke-width=3 />
+          <rect x=19 y=46 width=8 height=22 rx=4 fill=#0e1119 stroke=#4fd9ff stroke-width=2.5 />
+          <rect x=93 y=46 width=8 height=22 rx=4 fill=#0e1119 stroke=#4fd9ff stroke-width=2.5 />
+          <circle cx=47 cy=54 r=7 fill=#4fd9ff /><circle cx=73 cy=54 r=7 fill=#4fd9ff />
+          <circle cx=47 cy=54 r=2.5 fill=#0a0d13 /><circle cx=73 cy=54 r=2.5 fill=#0a0d13 />
+          <path d="M48 70 q12 8 24 0" stroke=#4fd9ff stroke-width=3 stroke-linecap=round fill=none />
+          <rect x=44 y=86 width=32 height=10 rx=4 fill=#0e1119 stroke=#4fd9ff stroke-width=2.5 />
+        </svg>
+      </div>
       <div class=win>
         <div class=winbar><i style=background:#ff5f57></i><i style=background:#febc2e></i><i style=background:#28c840></i><span class=u>cyber4 · soc</span><span class=on><span class=dotp></span>EN VIVO</span></div>
         <div class=mbody>
