@@ -102,12 +102,14 @@ class ReceptorSyslog:
     def lineas(self):
         return list(self.buffer)
 
-    def analizar(self, servidor="mikrotik-syslog"):
-        import motor_ipsec
+    def analizar(self, servidor="syslog", vendor="auto"):
+        import vendors
         lns = self.lineas()
-        eventos, stats, incidentes = motor_ipsec.analizar(lns, servidor=servidor)
+        eventos, stats, incidentes, vend = vendors.analizar(lns, servidor=servidor,
+                                                            vendor=vendor)
         return {"contexto": {"identidad": servidor, "peers_activos": [],
-                             "fuente": "syslog", "recibidas": self.recibidas},
+                             "fuente": "syslog", "vendor": vend,
+                             "recibidas": self.recibidas},
                 "stats": stats, "eventos": eventos,
                 "incidentes": incidentes, "lineas": lns}
 

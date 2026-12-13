@@ -81,7 +81,7 @@ def main():
     threading.Thread(target=run, daemon=True).start()
     esperar_servidor(port)
 
-    url = f"http://127.0.0.1:{port}/"
+    url = f"http://127.0.0.1:{port}/app"   # la app abre directo al panel, no la landing
     try:
         import webview
         webview.create_window("Cyber4 · SOC", url, width=1280, height=860,

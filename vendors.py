@@ -1,0 +1,190 @@
+"""Normalizadores multi-vendor: traducen el log de cada fabricante a un
+evento canónico común que el motor de Cyber4 ya sabe correlacionar.
+
+Evento canónico (mismo esquema que motor_ipsec):
+    {tiempo, topics, ip, puerto, mensaje, categoria, evidencia, vendor}
+
+Categorías canónicas (se mapean a MITRE en motor_ipsec.correlacionar):
+    exploit_malformado (T1190) · auth_fallida (T1110) · peer_no_autorizado (T1133)
+    negociacion_fallida (T1499) · escaneo_vpn (T1046)
+
+Añadir un fabricante = escribir un parser aquí. El motor no cambia.
+Fuente recomendada para todos: Syslog push (no requiere crear usuarios).
+"""
+import re
+
+_IP = re.compile(r"\b(\d{1,3}(?:\.\d{1,3}){3})\b")
+_PORT_BR = re.compile(r"\d{1,3}(?:\.\d{1,3}){3}\[(\d+)\]")
+_HORA = re.compile(r"(\d{2}:\d{2}:\d{2})")
+
+
+def _ev(tiempo, ip, puerto, categoria, mensaje, vendor, evidencia="", topics=""):
+    return {"tiempo": tiempo, "topics": topics or ("ipsec,error" if categoria != "informativo" else "ipsec"),
+            "ip": ip or "", "puerto": puerto or "", "mensaje": mensaje,
+            "categoria": categoria, "evidencia": evidencia, "vendor": vendor}
+
+
+# ───────────────────────── detección de fabricante ─────────────────────────
+def detectar_vendor(lineas):
+    muestra = "\n".join(lineas[:40]).lower()
+    if re.search(r"\bdevname=|\blogid=|type=\"?event\"?|subtype=\"?vpn\"?", muestra):
+        return "fortigate"
+    if "%asa-" in muestra or "%crypto" in muestra or "%ike" in muestra:
+        return "cisco"
+    if "charon" in muestra or "strongswan" in muestra or "racoon" in muestra:
+        return "strongswan"
+    if "aruba" in muestra or "arubaos" in muestra or re.search(r"\bcx\b.*port|port-security|portaccess", muestra):
+        return "aruba"
+    if re.search(r"\bipsec[, ]|/log|mikrotik|routeros", muestra):
+        return "mikrotik"
+    if "vmkernel" in muestra or "hostd" in muestra or "esxi" in muestra:
+        return "esxi"
+    return "generico"
+
+
+# ───────────────────────── FortiGate (FortiOS) ─────────────────────────
+def _kv(linea):
+    d = {}
+    for m in re.finditer(r'(\w+)=(?:"([^"]*)"|(\S+))', linea):
+        d[m.group(1).lower()] = (m.group(2) if m.group(2) is not None else m.group(3))
+    return d
+
+
+def _fortigate(linea):
+    d = _kv(linea)
+    if not d:
+        return None
+    msg = (d.get("msg", "") + " " + d.get("logdesc", "")).strip()
+    low = (msg + " " + d.get("action", "") + " " + d.get("subtype", "")).lower()
+    ip = d.get("remip") or d.get("srcip") or d.get("dstip") or ""
+    puerto = d.get("remport") or ("500" if "vpn" in low or "ipsec" in low else "")
+    hora = d.get("time", "") or ""
+    status = d.get("status", "").lower()
+    accion = d.get("action", "").lower()
+    es_vpn = ("vpn" in d.get("subtype", "").lower() or "ipsec" in low or "ike" in low)
+
+    cat = "informativo"
+    if es_vpn:
+        if re.search(r"malform|invalid payload|parse|notify.*invalid", low):
+            cat = "exploit_malformado"
+        elif re.search(r"psk|pre-?shared|authentication|peer.?auth|xauth", low) and \
+                re.search(r"fail|error|mismatch|invalid", low + status):
+            cat = "auth_fallida"
+        elif re.search(r"unknown gateway|invalid peer|no matching gateway|peer.*not", low):
+            cat = "peer_no_autorizado"
+        elif re.search(r"no proposal|proposal|phase.?1|phase.?2|negotiat|no sa|dpd", low) and \
+                re.search(r"fail|error|down|timeout|failure", low + status):
+            cat = "negociacion_fallida"
+        elif status in ("failure", "error") or re.search(r"fail|error", low):
+            cat = "negociacion_fallida"
+    # intentos de login (admin / SSL-VPN) por fuerza bruta
+    if cat == "informativo" and accion in ("login", "auth") and \
+            re.search(r"fail|denied|incorrect", status + low):
+        cat = "auth_fallida"
+        puerto = puerto or "22"
+    if cat == "informativo":
+        return None
+    return _ev(hora, ip, puerto, cat, msg or linea.strip(), "fortigate")
+
+
+# ───────────────────────── Cisco ASA / IOS ─────────────────────────
+def _cisco(linea):
+    low = linea.lower()
+    if "ipsec" not in low and "ike" not in low and "crypto" not in low and "isakmp" not in low:
+        return None
+    ip = (_IP.search(linea) or [None, ""])[1] if _IP.search(linea) else ""
+    ip = _IP.search(linea).group(1) if _IP.search(linea) else ""
+    hora = (_HORA.search(linea).group(1) if _HORA.search(linea) else "")
+    cat = "informativo"
+    if re.search(r"malform|invalid|unexpected", low):
+        cat = "exploit_malformado"
+    elif re.search(r"auth.*fail|pre-shared|psk|phase 1.*fail|retransmit|no proposal|proposal", low):
+        cat = "negociacion_fallida" if "proposal" in low or "phase 1" in low else "auth_fallida"
+    elif re.search(r"fail|drop|deny", low):
+        cat = "negociacion_fallida"
+    if cat == "informativo":
+        return None
+    return _ev(hora, ip, "500", cat, linea.strip(), "cisco")
+
+
+# ───────────────────────── strongSwan / Linux (charon) ─────────────────────────
+def _strongswan(linea):
+    low = linea.lower()
+    if "ike" not in low and "ipsec" not in low and "charon" not in low:
+        return None
+    ip = _IP.search(linea).group(1) if _IP.search(linea) else ""
+    puerto = _PORT_BR.search(linea).group(1) if _PORT_BR.search(linea) else "500"
+    hora = (_HORA.search(linea).group(1) if _HORA.search(linea) else "")
+    cat = "informativo"
+    if re.search(r"malformed|parsing|invalid", low):
+        cat = "exploit_malformado"
+    elif re.search(r"auth.*fail|authentication failed|no shared key|peer not", low):
+        cat = "auth_fallida"
+    elif re.search(r"no matching proposal|no proposal|no acceptable", low):
+        cat = "negociacion_fallida"
+    elif re.search(r"retransmit|timeout|giving up", low):
+        cat = "negociacion_fallida"
+    if cat == "informativo":
+        return None
+    return _ev(hora, ip, puerto, cat, linea.strip(), "strongswan")
+
+
+# ───────────────────────── Aruba CX / ESXi / genérico (auth, SSH) ─────────────────────────
+def _generico(linea):
+    low = linea.lower()
+    ip = _IP.search(linea).group(1) if _IP.search(linea) else ""
+    hora = (_HORA.search(linea).group(1) if _HORA.search(linea) else "")
+    cat = "informativo"
+    if re.search(r"failed password|authentication fail|invalid user|login incorrect|"
+                 r"access denied|auth.*fail|failed login", low):
+        cat = "auth_fallida"
+    elif re.search(r"port-security|mac.*violation|portaccess.*deny|lockout|"
+                   r"possible break-?in|too many authentication", low):
+        cat = "escaneo_vpn"
+    elif re.search(r"ipsec|ike|phase.?1|phase.?2", low) and re.search(r"fail|error|deny", low):
+        cat = "negociacion_fallida"
+    if cat == "informativo":
+        return None
+    puerto = "22" if cat == "auth_fallida" else ""
+    return _ev(hora, ip, puerto, cat, linea.strip(), "generico")
+
+
+_PARSERS = {"fortigate": _fortigate, "cisco": _cisco, "strongswan": _strongswan,
+            "aruba": _generico, "esxi": _generico, "generico": _generico}
+
+
+def normalizar(lineas, vendor="auto"):
+    """Devuelve (eventos_canonicos, vendor_detectado)."""
+    if isinstance(lineas, str):
+        lineas = lineas.splitlines()
+    lineas = [l for l in lineas if l and l.strip()]
+    if vendor == "auto":
+        vendor = detectar_vendor(lineas)
+    if vendor == "mikrotik":
+        import motor_ipsec
+        ev, _ = motor_ipsec.ingesta(lineas)
+        ev = motor_ipsec.detectar(ev)
+        for e in ev:
+            e["vendor"] = "mikrotik"
+        return ev, vendor
+    parser = _PARSERS.get(vendor, _generico)
+    eventos = []
+    for ln in lineas:
+        e = parser(ln)
+        if e:
+            eventos.append(e)
+    return eventos, vendor
+
+
+def analizar(lineas, servidor="dispositivo", vendor="auto"):
+    """Flujo multi-vendor: normaliza y correlaciona con el motor existente."""
+    import motor_ipsec
+    eventos, vend = normalizar(lineas, vendor)
+    incidentes = motor_ipsec.correlacionar(eventos, servidor)
+    procesados = len(eventos)
+    stats = {"procesados": procesados,
+             "eventos_ataque": sum(1 for e in eventos if e["categoria"] != "informativo"),
+             "incidentes": len(incidentes),
+             "criticos": sum(1 for i in incidentes if i["severidad"] == "Crítica"),
+             "vendor": vend}
+    return eventos, stats, incidentes, vend

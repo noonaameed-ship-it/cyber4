@@ -10,7 +10,14 @@ Secciones: Resumen · Mapa de amenazas · Tráfico web · VPN/IPsec · MITRE ·
 Consola en vivo · Cómo funciona. Consume /api/panel.
 """
 from flask import request, jsonify, Response, send_file
+import os, sys
 import geoip
+
+
+def _recurso(nombre):
+    """Resuelve un archivo de datos en desarrollo y empaquetado (PyInstaller)."""
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, nombre)
 
 
 def registrar(app, vivo):
@@ -29,12 +36,12 @@ def registrar(app, vivo):
 
     @app.route("/world.json")
     def world_json():
-        return send_file("world.json")
+        return send_file(_recurso("world.json"))
 
     @app.route("/media/<path:nombre>")
     def media(nombre):
         import os
-        ruta = os.path.join("media", os.path.basename(nombre))
+        ruta = _recurso(os.path.join("media", os.path.basename(nombre)))
         if os.path.exists(ruta):
             return send_file(ruta)
         return ("no encontrado", 404)
@@ -237,7 +244,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
       <div class=chip>Nivel <b id=cLevel>—</b></div>
       <div class=live><span class=pulse></span>EN VIVO</div>
       <button class=tbtn id=sndBtn onclick="toggleSnd()" title="Sonido de alerta ante críticos"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" /></svg></button>
-      <button class=tbtn onclick="window.open('/informe?print=1','_blank')" title="Exportar informe a PDF"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4v-6h16v6h-2M8 14h8v7H8z" /></svg></button>
+      <button class=tbtn onclick="location.href='/informe?print=1'" title="Exportar informe a PDF"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4v-6h16v6h-2M8 14h8v7H8z" /></svg></button>
       <button class=tbtn onclick="location.href='/descargar/informe'" title="Descargar informe (HTML)"><svg viewBox="0 0 24 24"><path d="M12 3v12M8 11l4 4 4-4M4 19h16" /></svg></button>
       <button class=tbtn id=simBtn onclick="simularAtaque()" title="Simular oleada de ataque (demo en vivo)"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg></button>
       <button class=tbtn id=presoBtn onclick="togglePreso()" title="Modo presentación (rota vistas solo)"><svg viewBox="0 0 24 24"><rect x=3 y=4 width=18 height=12 rx=1.5 /><path d="M8 20h8M12 16v4" /></svg></button>
@@ -368,7 +375,7 @@ function go(s){cur=s;
   document.querySelectorAll('.item').forEach(i=>i.classList.toggle('on',i.dataset.s===s));
   document.querySelectorAll('.sec').forEach(x=>x.classList.remove('on'));
   ce('s_'+s).classList.add('on'); ce('secTitle').textContent=TITLES[s];
-  if(s==='vpn'&&!vpnLoaded){ce('vpnFrame').src='/ipsec?embed=1';vpnLoaded=true;}
+  if(s==='vpn'&&!vpnLoaded){ce('vpnFrame').src='/ipsec?embed=1&theme='+(document.documentElement.getAttribute('data-theme')||'dark');vpnLoaded=true;}
   if(s==='mapa')setTimeout(initMapa,30);
   if(s==='historial')histLoad();
   if(s==='config')cfgLoad();
@@ -600,8 +607,12 @@ function informeCampana(){if(!D)return;const ipP={};(D.geo||[]).forEach(g=>ipP[g
    <h2>Incidentes priorizados por riesgo</h2><table><tr><th>Score</th><th>Banda</th><th>IP</th><th>País</th><th>Sev</th><th>Tipos</th><th>MITRE</th><th>Ev</th><th>Reputación</th></tr>${filas||'<tr><td colspan=9>Sin incidentes</td></tr>'}</table>
    <p style="margin-top:22px;color:#889;font-size:11px">Cyber4 — detección OWASP + IA · correlación · MITRE ATT&CK · reputación local. Documento para fines académicos/operativos.</p>
    </body></html>`;
-  const w=window.open('','_blank');if(!w){alert('Permite ventanas emergentes para generar el PDF.');return;}
-  w.document.write(html);w.document.close();setTimeout(()=>{w.focus();w.print();},400);}
+  // iframe oculto en vez de window.open (bloqueado en la app de escritorio)
+  let f=document.getElementById('c4pdf');if(f)f.remove();
+  f=document.createElement('iframe');f.id='c4pdf';f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  document.body.appendChild(f);
+  const doc=f.contentWindow.document;doc.open();doc.write(html);doc.close();
+  setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print();}catch(e){}},450);}
 /* ===== Panorama de campaña + tablero kill-chain global ===== */
 function campana(inc){const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);
   // KPIs SOC
@@ -755,7 +766,8 @@ function updateMapa(){if(!mapReady||!D||!C.cMapa)return;const sede=D.sede,geo=D.
    {name:'sede',data:[{name:sede.nombre,value:[sede.lon,sede.lat]}]}]});}
 function applyTheme(t){const light=t==='light';document.documentElement.setAttribute('data-theme',light?'light':'dark');
   const b=ce('themeBtn');if(b)b.innerHTML=light?`<svg viewBox=\'0 0 24 24\' fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><circle cx=12 cy=12 r=4.2 /><path d=\'M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19\' /></svg>`:`<svg viewBox=\'0 0 24 24\' fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d=\'M21 12.8A8 8 0 1 1 11.2 3a6.5 6.5 0 0 0 9.8 9.8z\' /></svg>`;try{localStorage.setItem('c4theme',light?'light':'dark')}catch(e){}
-  Object.values(C).forEach(c=>{try{c.dispose()}catch(e){}});C={};mapReady=false;render();if(cur==='mapa')setTimeout(initMapa,20);}
+  Object.values(C).forEach(c=>{try{c.dispose()}catch(e){}});C={};mapReady=false;render();if(cur==='mapa')setTimeout(initMapa,20);
+  if(vpnLoaded)ce('vpnFrame').src='/ipsec?embed=1&theme='+(light?'light':'dark');}
 function toggleTheme(){applyTheme(document.documentElement.getAttribute('data-theme')==='light'?'dark':'light');}
 function toggleFs(){try{if(document.fullscreenElement){document.exitFullscreen();}else{document.documentElement.requestFullscreen();}}catch(e){}}
 function simularAtaque(){const b=ce('simBtn');if(b){b.classList.add('on');setTimeout(()=>b.classList.remove('on'),900);}
@@ -1019,11 +1031,11 @@ footer .sp{margin-left:auto}
     <p class=lead>Mapa mundial de amenazas, incidentes priorizados, consola en tiempo real y análisis IPsec — todo en una sola pantalla, con datos en movimiento.</p>
     <div class=win style="margin-top:6px">
       <div class=winbar><i style=background:#ff5f57></i><i style=background:#febc2e></i><i style=background:#28c840></i><span class=u>cyber4 · /app</span><span class=on><span class=dotp></span>EN VIVO</span></div>
-      <img src="/media/preview.png" alt="Panel Cyber4 en vivo" style="width:100%;display:block" />
+      <img src="/media/preview.png" alt="Panel Cyber4 en vivo" style="width:100%;display:block" onerror="this.style.display='none'" />
     </div>
     <div class=win style="margin-top:16px">
       <div class=winbar><i style=background:#ff5f57></i><i style=background:#febc2e></i><i style=background:#28c840></i><span class=u>cyber4 · mapa de amenazas</span><span class=on><span class=dotp></span>EN VIVO</span></div>
-      <img src="/media/map.png" alt="Mapa mundial de amenazas" style="width:100%;display:block" />
+      <img src="/media/map.png" alt="Mapa mundial de amenazas" style="width:100%;display:block" onerror="this.style.display='none'" />
     </div>
   </section>
 

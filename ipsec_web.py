@@ -176,6 +176,8 @@ def registrar(app):
         if request.args.get("embed"):   # embebido dentro de la app unificada
             html = html.replace("</head>",
                 "<style>header{display:none!important}.wrap{margin:10px auto}</style></head>")
+        if request.args.get("theme") == "light":
+            html = html.replace("<html lang=es>", "<html lang=es data-theme=light>")
         return Response(html, mimetype="text/html")
 
     @app.route("/api/ipsec/ejemplos")
@@ -240,7 +242,14 @@ _PAGINA = r"""<!doctype html><html lang=es><head><meta charset=utf-8>
 <script src="/echarts.min.js"></script>
 <style>
 :root{--gran:#4fd9ff;--grana2:#ff5d6e;--teal:#4fd9ff;--bg:#080a0f;--bg2:#0e0e11;
---card:#111826;--card2:#0e1420;--line:#1c2638;--tx:#e9eff9;--mut:#8493ab}
+--card:#111826;--card2:#0e1420;--line:#1c2638;--tx:#e9eff9;--mut:#8493ab;--inp:#0b1322}
+:root[data-theme=light]{--teal:#0c8fb3;--bg:#f4f7fb;--bg2:#eef2f8;--card:#ffffff;
+--card2:#f3f6fb;--line:#dde5ef;--tx:#17202e;--mut:#5a6b82;--inp:#f3f6fb}
+:root[data-theme=light] body{background:radial-gradient(1200px 500px at 70% -10%,#e7eefb 0,var(--bg) 55%)!important}
+:root[data-theme=light] input,:root[data-theme=light] select,
+:root[data-theme=light] .mitre,:root[data-theme=light] .tag{background:var(--inp)!important}
+:root[data-theme=light] .inc{background:#f7fafd!important}
+:root[data-theme=light] pre{background:#eef2f8!important;color:#38506e!important}
 *{box-sizing:border-box}html,body{margin:0}
 body{background:radial-gradient(1200px 500px at 70% -10%,#17233b 0,var(--bg) 55%);
 color:var(--tx);font-family:system-ui,Segoe UI,Arial;line-height:1.5;min-height:100vh}
@@ -265,7 +274,7 @@ h2{margin:0 0 4px;font-size:16px}.hint{color:var(--mut);font-size:13px;margin:0 
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(max-width:640px){.grid2{grid-template-columns:1fr}}
 label{display:block;font-size:12.5px;color:var(--mut);margin:0 0 5px}
-input,select{width:100%;background:#0b1322;border:1px solid var(--line);border-radius:10px;
+input,select{width:100%;background:var(--inp);border:1px solid var(--line);border-radius:10px;
 padding:11px 13px;color:var(--tx);font-size:14px}
 .row{display:flex;gap:11px;align-items:center;flex-wrap:wrap;margin-top:15px}
 button{background:var(--gran);color:#fff;border:0;border-radius:10px;padding:12px 20px;
@@ -367,16 +376,38 @@ ul{margin:6px 0 2px 18px}li{margin:3px 0;font-size:13px}
 
   <!-- MODO SYSLOG (push) -->
   <div class="card hide" id=panelSyslog>
-    <h2>Syslog en vivo (push)</h2>
-    <p class=hint>El router <b>empuja</b> los logs en tiempo real a Cyber4 (no hay polling).
-      Arranca el receptor y en tu Mikrotik configura:</p>
-    <pre style="background:#0b1119;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:12px;overflow:auto;color:#9fb3cf">/system logging action add name=cyber4 target=remote remote=&lt;IP-de-este-equipo&gt; remote-port=5514
-/system logging add topics=ipsec action=cyber4</pre>
+    <h2>Syslog en vivo (push) · multi-vendor</h2>
+    <p class=hint>Cualquier equipo <b>empuja</b> sus logs en tiempo real a Cyber4 (no hay polling ni usuarios que crear).
+      Cyber4 <b>auto-detecta el fabricante</b> y normaliza. Arranca el receptor y configura tu equipo:</p>
     <div class=row style="margin-top:4px">
-      <div><label>Puerto de escucha</label><input id=sysPort value="5514" style="max-width:120px"></div>
+      <div><label>Fabricante</label><select id=sysVendor style="max-width:200px">
+        <option value=auto>Auto-detectar</option><option value=fortigate>FortiGate</option>
+        <option value=mikrotik>Mikrotik</option><option value=aruba>Aruba CX</option>
+        <option value=esxi>VMware ESXi</option><option value=cisco>Cisco ASA/IOS</option>
+        <option value=strongswan>strongSwan/Linux</option></select></div>
+      <div><label>Puerto de escucha (UDP)</label><input id=sysPort value="5514" style="max-width:120px"></div>
       <button id=btnSysOn onclick="syslogOn()" style='display:inline-flex;align-items:center;gap:7px'><svg viewBox='0 0 24 24' width=14 height=14 fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d='M8 5v14l11-7z' fill='currentColor' stroke='none' /></svg>Iniciar receptor</button>
       <button id=btnSysOff onclick="syslogOff()" class=sec>Detener</button>
       <span id=msgSyslog class=msg></span></div>
+    <p class=hint style="margin-top:12px"><b>Cómo configurar el envío</b> (reemplaza &lt;IP&gt; por la IP de este equipo):</p>
+    <pre style="background:#0b1119;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:11.5px;overflow:auto;color:#9fb3cf"># FortiGate
+config log syslogd setting
+  set status enable
+  set server &lt;IP&gt;
+  set port 5514
+  set format default
+end
+
+# Mikrotik (RouterOS)
+/system logging action add name=cyber4 target=remote remote=&lt;IP&gt; remote-port=5514
+/system logging add topics=ipsec action=cyber4
+
+# Aruba CX
+logging &lt;IP&gt; udp 5514
+
+# VMware ESXi
+esxcli system syslog config set --loghost='udp://&lt;IP&gt;:5514'
+esxcli system syslog reload</pre>
   </div>
 
   <!-- MODO API / RESPUESTA -->

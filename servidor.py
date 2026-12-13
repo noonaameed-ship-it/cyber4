@@ -11,7 +11,7 @@ para analizarlo de forma estática.
 
 Uso:  python3 servidor.py        ->  abre http://127.0.0.1:8000
 """
-import os, json, threading, webbrowser
+import os, sys, json, threading, webbrowser
 from flask import Flask, request, redirect, send_file, Response, jsonify
 import generar_dashboard as gen
 import mitigacion, alertas, reporte, motor
@@ -213,12 +213,13 @@ def api_syslog_detener():
 @app.route("/api/ipsec/syslog/estado")
 def api_syslog_estado():
     import colectores, ipsec_web
+    vendor = request.args.get("vendor", "auto")
     st = colectores.SYSLOG.estado()
     if colectores.SYSLOG.lineas():
-        r = colectores.SYSLOG.analizar()
-        resp = ipsec_web._respuesta("syslog (push en vivo)", r["contexto"],
-                                    r["stats"], r["incidentes"], r["eventos"],
-                                    r["lineas"])
+        r = colectores.SYSLOG.analizar(vendor=vendor)
+        resp = ipsec_web._respuesta(
+            "syslog · " + (r["contexto"].get("vendor") or "auto"),
+            r["contexto"], r["stats"], r["incidentes"], r["eventos"], r["lineas"])
     else:
         resp = None
     return jsonify({"receptor": st, "analisis": resp})
@@ -276,9 +277,20 @@ def api_webhook_test():
 
 @app.route("/informe")
 def informe_inline():
+    import tempfile
     df = motor.detectar(pd.DataFrame(list(VIVO.eventos)))
-    reporte.generar(salida="informe_cyber4.html", df=df)
-    html = open("informe_cyber4.html", encoding="utf-8").read()
+    salida = os.path.join(tempfile.gettempdir(), "informe_cyber4.html")
+    reporte.generar(salida=salida, df=df)
+    html = open(salida, encoding="utf-8").read()
+    volver = ('<style>@media print{.c4volver{display:none!important}}</style>'
+              '<div class=c4volver style="position:fixed;top:12px;left:12px;z-index:99999">'
+              '<a href="/app" style="background:#14202e;color:#fff;text-decoration:none;'
+              'padding:9px 16px;border-radius:9px;font:600 13px system-ui,sans-serif;'
+              'box-shadow:0 6px 20px -8px #000">← Volver al panel</a></div>')
+    if "<body>" in html:
+        html = html.replace("<body>", "<body>" + volver, 1)
+    else:
+        html = volver + html
     if request.args.get("print"):
         html = html.replace("</body>",
             "<script>window.onload=function(){setTimeout(function(){window.print()},500)}</script></body>")
@@ -326,9 +338,15 @@ def ejemplo():
     return redirect("/")
 
 
+def recurso(nombre):
+    """Resuelve un archivo de datos tanto en desarrollo como empaquetado (PyInstaller)."""
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, nombre)
+
+
 @app.route("/echarts.min.js")
 def echarts():
-    return send_file("echarts.min.js")
+    return send_file(recurso("echarts.min.js"))
 
 
 def abrir():
