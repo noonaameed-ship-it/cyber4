@@ -185,7 +185,21 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
 .sec.on .bento>.card:nth-child(1){animation-delay:.02s}.sec.on .bento>.card:nth-child(2){animation-delay:.06s}.sec.on .bento>.card:nth-child(3){animation-delay:.10s}.sec.on .bento>.card:nth-child(4){animation-delay:.14s}.sec.on .bento>.card:nth-child(5){animation-delay:.18s}.sec.on .bento>.card:nth-child(n+6){animation-delay:.22s}
 @keyframes cardin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 .kpi:hover::after{box-shadow:0 0 60px -18px var(--kc,var(--acc))}
+/* modal de incidente */
+.modal{position:fixed;inset:0;background:rgba(4,7,12,.74);backdrop-filter:blur(4px);z-index:1000;display:none;align-items:flex-start;justify-content:center;padding:44px 20px;overflow:auto}
+.modal.on{display:flex;animation:fade .2s}
+.mcard{background:var(--panel);border:1px solid var(--line2);border-radius:18px;max-width:740px;width:100%;padding:22px 26px;box-shadow:0 40px 90px -30px #000}
+.mcard .x{float:right;cursor:pointer;color:var(--mut);font-size:20px;line-height:1}
+.mcard h2{font-size:19px;margin-bottom:4px}
+.mcard h4{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.6px;margin:16px 0 7px}
+.mitrebox{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 13px;margin:6px 0;font-size:12.5px}
+.mitrebox b{color:var(--acc)}
+.actbtns{display:flex;gap:10px;margin:14px 0 4px}
+.ab{border:0;border-radius:10px;padding:10px 18px;font-weight:700;font-size:13px;cursor:pointer}
+.ab.block{background:var(--red);color:#fff}.ab.block.done{background:var(--grn);color:#04121a}
+.ab.rules{background:var(--panel2);color:var(--ink);border:1px solid var(--line2)}
 </style></head><body>
+<div class=modal id=modal onclick="if(event.target===this)closeMod()"><div class=mcard id=mcard></div></div>
 <div id=boot><pre id=bootln></pre></div>
 <aside class=side>
   <div class=logo onclick="go('resumen')">
@@ -216,6 +230,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
       <div class=chip>⚡ <b><span id=cEps>0</span>/s</b></div>
       <div class=chip>Nivel <b id=cLevel>—</b></div>
       <div class=live><span class=pulse></span>EN VIVO</div>
+      <button class=tbtn onclick="location.href='/descargar/informe'" title="Descargar informe profesional">⬇</button>
       <button class=tbtn id=presoBtn onclick="togglePreso()" title="Modo presentación (rota vistas solo)">▶</button>
       <button class=tbtn onclick="toggleFs()" title="Pantalla completa (war-room)">⛶</button>
       <button class=tbtn id=palBtn onclick="cyclePal()" title="Cambiar paleta">◑</button>
@@ -356,10 +371,10 @@ function fq(){return (ce('q')&&ce('q').value||'').toLowerCase().trim();}
 function incTable(inc){const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);const f=fq();
   let rows=(inc||[]).filter(i=>!f||i.ip.includes(f)||(i.mitre||'').toLowerCase().includes(f)||(ipP[i.ip]||'').toLowerCase().includes(f));
   ce('incTbody').innerHTML=rows.slice(0,12).map(i=>{const col=SEV[i.sev]||'#888',p=ipP[i.ip]||'—';
-   return `<tr><td><span class=pill style="background:${col}22;color:${col}">${esc(i.sev)}</span></td><td class=mono style=color:var(--ink)>${esc(i.ip)}</td><td>${FLAG[p]?`<span class=flag>${FLAG[p]}</span>`:''}${esc(p)}</td><td>${esc((i.tipos||[]).join(', '))} <span class=tag>${esc(i.mitre)}</span></td><td class=mono>${i.ev}</td><td><div style=display:flex;align-items:center;gap:7px><div class=mini style=width:54px><i style="width:${i.conf==='Alta'?90:i.conf==='Media'?55:25}%;background:${col}"></i></div><span style=color:var(--mut);font-size:11px>${esc(i.conf)}</span></div></td><td style=color:var(--mut)>${esc(i.ini)}</td></tr>`;}).join('')||'<tr><td colspan=7 style=color:var(--mut);padding:14px>Sin coincidencias</td></tr>';}
+   return `<tr onclick=openInc(${D.web.incidentes.indexOf(i)}) style=cursor:pointer><td><span class=pill style="background:${col}22;color:${col}">${esc(i.sev)}</span></td><td class=mono style=color:var(--ink)>${esc(i.ip)}</td><td>${FLAG[p]?`<span class=flag>${FLAG[p]}</span>`:''}${esc(p)}</td><td>${esc((i.tipos||[]).join(', '))} <span class=tag>${esc(i.mitre)}</span></td><td class=mono>${i.ev}</td><td><div style=display:flex;align-items:center;gap:7px><div class=mini style=width:54px><i style="width:${i.conf==='Alta'?90:i.conf==='Media'?55:25}%;background:${col}"></i></div><span style=color:var(--mut);font-size:11px>${esc(i.conf)}</span></div></td><td style=color:var(--mut)>${esc(i.ini)}</td></tr>`;}).join('')||'<tr><td colspan=7 style=color:var(--mut);padding:14px>Sin coincidencias</td></tr>';}
 function incList(inc,box){const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);
   ce(box).innerHTML=(inc||[]).map(i=>{const col=SEV[i.sev]||'#888',p=ipP[i.ip]||'';
-  return `<div class=srv style=margin-bottom:8px;border-left:3px solid ${col}><div class=r><b class=mono>${FLAG[p]||''} ${esc(i.ip)}</b><span class=pill style="background:${col}22;color:${col}">${esc(i.sev)}</span></div><div style="color:var(--mut);font-size:11px;margin-top:4px">${i.ev} ev · ${esc((i.tipos||[]).join(', '))} · ${esc(i.mitre)}</div></div>`;}).join('')||'<span style=color:var(--mut)>Sin incidentes</span>';}
+  return `<div class=srv onclick=openInc(${D.web.incidentes.indexOf(i)}) style="margin-bottom:8px;border-left:3px solid ${col};cursor:pointer"><div class=r><b class=mono>${FLAG[p]||''} ${esc(i.ip)}</b><span class=pill style="background:${col}22;color:${col}">${esc(i.sev)}</span></div><div style="color:var(--mut);font-size:11px;margin-top:4px">${i.ev} ev · ${esc((i.tipos||[]).join(', '))} · ${esc(i.mitre)}</div></div>`;}).join('')||'<span style=color:var(--mut)>Sin incidentes</span>';}
 function actBox(act){ce('actBox').innerHTML=(act||[]).map(a=>{const col=a.estado==='Crítico'?'#ff5d6e':a.estado==='Atención'?'#ffb340':'#34d399';
   return `<div class=srv><div class=r><b>${esc(a.nombre)}</b><span class=pill style="background:${col}22;color:${col}">${a.estado}</span></div><div style="font-size:26px;font-weight:800;margin-top:5px">${a.salud}<span style=font-size:12px;color:var(--mut)> / 100</span></div><div style="color:var(--mut);font-size:11px">${a.peticiones} pet · ${a.ataques} ataque · ${a.criticos} críticos</div></div>`;}).join('');}
 function consola(feed){const b=ce('consoleBox');if(!b)return;const keys=new Set();
@@ -416,6 +431,24 @@ function applyTheme(t){const light=t==='light';document.documentElement.setAttri
   Object.values(C).forEach(c=>{try{c.dispose()}catch(e){}});C={};mapReady=false;render();if(cur==='mapa')setTimeout(initMapa,20);}
 function toggleTheme(){applyTheme(document.documentElement.getAttribute('data-theme')==='light'?'dark':'light');}
 function toggleFs(){try{if(document.fullscreenElement){document.exitFullscreen();}else{document.documentElement.requestFullscreen();}}catch(e){}}
+function mitreMap(){const m={};(D.web.mitre||[]).forEach(x=>m[x.tecnica]=[x.nombre,x.desc]);return m;}
+function openInc(idx){const i=D.web.incidentes[idx];if(!i)return;const col=SEV[i.sev]||'#888',mm=mitreMap();
+  const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);
+  const tec=(i.tecnicas||[]).map(c=>`<div class=mitrebox><b>${esc(c)}</b> — ${esc((mm[c]||['',''])[0])}<br><span style=color:var(--mut)>${esc((mm[c]||['',''])[1])}</span></div>`).join('');
+  const recs=(i.recs||(i.rec?[i.rec]:[])).map(r=>`<li>${esc(r)}</li>`).join('');
+  const ev=(i.evidencia||[]).slice(0,12).map(e=>`<tr><td style=color:var(--mut)>${esc(e.fecha||e.tiempo||'')}</td><td class=mono>${esc(e.metodo||'')}</td><td class=mono style=color:var(--ink)>${esc(e.ruta||e.mensaje||'')}</td><td class=mono>${esc(e.codigo||'')}</td></tr>`).join('');
+  const bl=(D.web.bloqueadas||[]).includes(i.ip),p=ipP[i.ip]||'';
+  ce('mcard').innerHTML=`<span class=x onclick="closeMod()">✕</span>
+    <h2>${FLAG[p]||'🖧'} <span class=mono>${esc(i.ip)}</span> <span class=pill style="background:${col}22;color:${col};margin-left:6px">${esc(i.sev)}</span></h2>
+    <div style=color:var(--mut);font-size:12.5px>${i.ev} eventos · ${esc((i.tipos||[]).join(', '))} · confianza ${esc(i.conf)} · servidor ${esc(i.servidor||'—')} · ${esc(p||'')}</div>
+    <div class=actbtns><button class="ab block ${bl?'done':''}" onclick="blockInc('${i.ip}')">${bl?'✓ IP bloqueada':'⛔ Bloquear esta IP'}</button><button class="ab rules" onclick="location.href='/descargar/reglas?ip=${encodeURIComponent(i.ip)}'">⬇ Reglas de bloqueo</button></div>
+    <h4>Técnicas MITRE ATT&CK</h4>${tec||'<span style=color:var(--mut)>—</span>'}
+    <h4>Recomendaciones de mitigación</h4><ul style=margin:2px 0 6px 18px;font-size:13px>${recs||'<li>Revisar la actividad de la IP.</li>'}</ul>
+    <h4>Evidencia (peticiones que dispararon la alerta)</h4><table class=tbl><thead><tr><th>Fecha</th><th>Método</th><th>Ruta</th><th>Cód</th></tr></thead><tbody>${ev}</tbody></table>`;
+  ce('modal').classList.add('on');}
+function closeMod(){ce('modal').classList.remove('on');}
+function blockInc(ip){fetch('/api/bloquear?ip='+encodeURIComponent(ip)).then(()=>{closeMod();tick();});}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMod();});
 let presento=false,presoT=null,presoI=0;const PRESO=['mapa','web','consola','resumen','mitre'];
 function presoStep(){if(!presento)return;go(PRESO[presoI%PRESO.length]);presoI++;presoT=setTimeout(presoStep,8000);}
 function togglePreso(){presento=!presento;const b=ce('presoBtn');if(b)b.classList.toggle('on',presento);
