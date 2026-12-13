@@ -153,6 +153,40 @@ def api_test_alerta():
     return jsonify(estado)
 
 
+@app.route("/api/config")
+def api_config():
+    import config as cfg
+    return jsonify({
+        "alert_to": cfg.ALERT_TO,
+        "smtp_ok": alertas._configurado(),
+        "umbrales": motor.UMBRALES,
+        "servidores": list(getattr(__import__("motor_vivo"), "SERVIDORES", [])),
+    })
+
+
+@app.route("/api/config", methods=["POST"])
+def api_config_set():
+    d = request.get_json(force=True, silent=True) or {}
+    for k, v in (d.get("umbrales") or {}).items():
+        if k in motor.UMBRALES:
+            try:
+                motor.UMBRALES[k] = int(v)
+            except Exception:
+                pass
+    return jsonify({"ok": True, "umbrales": motor.UMBRALES})
+
+
+@app.route("/informe")
+def informe_inline():
+    df = motor.detectar(pd.DataFrame(list(VIVO.eventos)))
+    reporte.generar(salida="informe_cyber4.html", df=df)
+    html = open("informe_cyber4.html", encoding="utf-8").read()
+    if request.args.get("print"):
+        html = html.replace("</body>",
+            "<script>window.onload=function(){setTimeout(function(){window.print()},500)}</script></body>")
+    return Response(html, mimetype="text/html")
+
+
 @app.route("/api/guardar")
 def api_guardar():
     """Guarda los incidentes actuales en el historial (Supabase o local)."""

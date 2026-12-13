@@ -198,6 +198,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
 .ab{border:0;border-radius:10px;padding:10px 18px;font-weight:700;font-size:13px;cursor:pointer}
 .ab.block{background:var(--red);color:#fff}.ab.block.done{background:var(--grn);color:#04121a}
 .ab.rules{background:var(--panel2);color:var(--ink);border:1px solid var(--line2)}
+.atkn{animation:revealA .55s both}@keyframes revealA{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 </style></head><body>
 <div class=modal id=modal onclick="if(event.target===this)closeMod()"><div class=mcard id=mcard></div></div>
 <div id=boot><pre id=bootln></pre></div>
@@ -217,6 +218,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
   <a class=item data-s=consola onclick="go('consola')"><span class=ic><svg viewBox="0 0 24 24"><rect x=3 y=4 width=18 height=16 rx=2.4 /><path d="M7 9l3 3-3 3M13 15h4" /></svg></span>Consola en vivo</a>
   <a class=item data-s=pipe onclick="go('pipe')"><span class=ic><svg viewBox="0 0 24 24"><circle cx=6 cy=6 r=2.4 /><circle cx=6 cy=18 r=2.4 /><circle cx=18 cy=12 r=2.4 /><path d="M6 8.4v7.2M8.2 7.2l7.6 3.6M8.2 16.8l7.6-3.6" /></svg></span>Cómo funciona</a>
   <a class=item data-s=historial onclick="go('historial')"><span class=ic><svg viewBox="0 0 24 24"><ellipse cx=12 cy=6 rx=8 ry=3 /><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" /></svg></span>Historial</a>
+  <a class=item data-s=config onclick="go('config')"><span class=ic><svg viewBox="0 0 24 24"><circle cx=12 cy=12 r=3 /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" /></svg></span>Configuración</a>
   <div class=foot>
     <a class=item href="/clasico"><span class=ic><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10" /></svg></span>Dashboard clásico</a>
   </div>
@@ -230,7 +232,9 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
       <div class=chip>⚡ <b><span id=cEps>0</span>/s</b></div>
       <div class=chip>Nivel <b id=cLevel>—</b></div>
       <div class=live><span class=pulse></span>EN VIVO</div>
-      <button class=tbtn onclick="location.href='/descargar/informe'" title="Descargar informe profesional">⬇</button>
+      <button class=tbtn id=sndBtn onclick="toggleSnd()" title="Sonido de alerta ante críticos">🔕</button>
+      <button class=tbtn onclick="window.open('/informe?print=1','_blank')" title="Exportar informe a PDF">⎙</button>
+      <button class=tbtn onclick="location.href='/descargar/informe'" title="Descargar informe (HTML)">⬇</button>
       <button class=tbtn id=presoBtn onclick="togglePreso()" title="Modo presentación (rota vistas solo)">▶</button>
       <button class=tbtn onclick="toggleFs()" title="Pantalla completa (war-room)">⛶</button>
       <button class=tbtn id=palBtn onclick="cyclePal()" title="Cambiar paleta">◑</button>
@@ -261,7 +265,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
     </section>
     <section class=sec id=s_web>
       <div class=bento>
-        <div class="card col12"><h3>Topología de ataque · tráfico en tiempo real</h3><div id=topo></div></div>
+        <div class="card col12"><h3>Topología de ataque · tráfico en tiempo real <button onclick="replay()" style="float:right;background:var(--panel2);color:var(--acc);border:1px solid var(--line2);border-radius:8px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;text-transform:none;letter-spacing:0">▶ Replay del ataque</button></h3><div id=topo></div></div>
         <div class="card col12"><h3>Incidentes</h3><div id=incWeb style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px"></div></div>
         <div class="card col12"><h3>Activos monitoreados</h3><div id=actBox style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px"></div></div>
       </div>
@@ -275,6 +279,17 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
           <button onclick="histSave()" style="background:var(--acc);color:#04121a;border:0;border-radius:9px;padding:9px 16px;font-weight:700;font-size:13px;cursor:pointer">💾 Guardar snapshot actual</button>
           <span id=histMsg style="color:var(--mut);font-size:12px"></span></div>
         <table class=tbl><thead><tr><th>Fecha</th><th>Origen</th><th>Severidad</th><th>Eventos</th><th>Técnica</th><th>Fuente</th></tr></thead><tbody id=histBody></tbody></table>
+      </div>
+    </section>
+    <section class=sec id=s_config>
+      <div class=bento>
+        <div class="card col6"><h3>Alertas por correo</h3>
+          <div id=cfgAlert style="font-size:13px;color:var(--ink2);line-height:1.8"></div>
+          <div style="margin-top:12px"><button onclick="testAlert()" style="background:var(--acc);color:#04121a;border:0;border-radius:9px;padding:9px 16px;font-weight:700;font-size:13px;cursor:pointer">🔔 Enviar alerta de prueba</button> <span id=cfgAlertMsg style="color:var(--mut);font-size:12px;margin-left:8px"></span></div></div>
+        <div class="card col6"><h3>Umbrales de detección</h3>
+          <div id=cfgUmbrales></div>
+          <div style="margin-top:10px"><button onclick="saveCfg()" style="background:var(--acc);color:#04121a;border:0;border-radius:9px;padding:9px 16px;font-weight:700;font-size:13px;cursor:pointer">Guardar cambios</button> <span id=cfgMsg style="color:var(--grn);font-size:12px;margin-left:8px"></span></div></div>
+        <div class="card col12"><h3>Servidores monitoreados</h3><div id=cfgServers style="display:flex;gap:8px;flex-wrap:wrap"></div></div>
       </div>
     </section>
     <section class=sec id=s_pipe>
@@ -292,7 +307,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
 <script>
 let D=null,C={},mapReady=false,vpnLoaded=false,cur='resumen';
 let prev={proc:0,atk:0,inc:0,crit:0},epsN=[],epsA=[],hist={pet:[],atk:[],inc:[]},lastKeys=new Set();
-const TITLES={resumen:'Resumen',mapa:'Mapa de amenazas',web:'Tráfico web',vpn:'VPN / IPsec',pipe:'Cómo funciona',consola:'Consola en vivo',mitre:'MITRE ATT&CK',historial:'Historial'};
+const TITLES={resumen:'Resumen',mapa:'Mapa de amenazas',web:'Tráfico web',vpn:'VPN / IPsec',pipe:'Cómo funciona',consola:'Consola en vivo',mitre:'MITRE ATT&CK',historial:'Historial',config:'Configuración'};
 const SEV={'Crítica':'#ff5d6e','Alta':'#ffb340','Media':'#5b9bff','Baja':'#7c8798'};
 const FLAG={'Rusia':'🇷🇺','Ucrania':'🇺🇦','Alemania':'🇩🇪','Países Bajos':'🇳🇱','India':'🇮🇳','Brasil':'🇧🇷','Rumanía':'🇷🇴','Vietnam':'🇻🇳','Estados Unidos':'🇺🇸','China':'🇨🇳','Reino Unido':'🇬🇧','Francia':'🇫🇷','Nigeria':'🇳🇬','Corea del Sur':'🇰🇷','Irán':'🇮🇷','Turquía':'🇹🇷','México':'🇲🇽','Indonesia':'🇮🇩','Canadá':'🇨🇦','Sudáfrica':'🇿🇦','Perú':'🇵🇪'};
 const ce=id=>document.getElementById(id);
@@ -307,7 +322,24 @@ function go(s){cur=s;
   if(s==='vpn'&&!vpnLoaded){ce('vpnFrame').src='/ipsec?embed=1';vpnLoaded=true;}
   if(s==='mapa')setTimeout(initMapa,30);
   if(s==='historial')histLoad();
+  if(s==='config')cfgLoad();
   render(); setTimeout(()=>Object.values(C).forEach(c=>{try{c.resize()}catch(e){}}),60);}
+/* sonido de alerta */
+let sndOn=false,ac=null;
+function toggleSnd(){sndOn=!sndOn;const b=ce('sndBtn');if(b){b.classList.toggle('on',sndOn);b.textContent=sndOn?'🔔':'🔕';}
+  if(sndOn){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();beep(880,.08);}catch(e){}}}
+function beep(f,d){if(!ac||!sndOn)return;const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.0001,ac.currentTime);g.gain.exponentialRampToValueAtTime(.25,ac.currentTime+.01);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.start();o.stop(ac.currentTime+d);}
+function alarma(){beep(1040,.12);setTimeout(()=>beep(760,.16),140);}
+/* configuración */
+function cfgLoad(){fetch('/api/config').then(r=>r.json()).then(c=>{
+  ce('cfgAlert').innerHTML=`Destino de alertas: <b class=mono>${esc(c.alert_to)}</b><br>Estado SMTP: ${c.smtp_ok?'<span style=color:var(--grn)>configurado ✓</span>':'<span style=color:var(--amb)>sin configurar · se registra en alertas.log</span>'}`;
+  ce('cfgUmbrales').innerHTML=Object.entries(c.umbrales||{}).map(([k,v])=>`<label style="display:flex;justify-content:space-between;align-items:center;margin:9px 0;font-size:13px"><span style=color:var(--ink2)>${esc(k)}</span><input data-k="${k}" value="${v}" style="width:90px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;color:var(--ink);font-family:ui-monospace,monospace"></label>`).join('');
+  ce('cfgServers').innerHTML=(c.servidores||[]).map(s=>`<span class=tag style="font-size:13px;padding:5px 11px">🖥 ${esc(s)}</span>`).join('');});}
+function saveCfg(){const u={};document.querySelectorAll('#cfgUmbrales input').forEach(i=>u[i.dataset.k]=i.value);
+  fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({umbrales:u})}).then(r=>r.json()).then(()=>{ce('cfgMsg').textContent='Guardado ✓';setTimeout(()=>ce('cfgMsg').textContent='',2500);});}
+function testAlert(){ce('cfgAlertMsg').textContent='Enviando…';fetch('/api/test-alerta').then(r=>r.json()).then(d=>{ce('cfgAlertMsg').textContent='Listo — revisa tu correo o alertas.log';}).catch(()=>ce('cfgAlertMsg').textContent='Error');}
+/* replay del ataque */
+function replay(){if(!D)return;ce('topo').dataset.sig='';topo(D.web);}
 function histSave(){ce('histMsg').textContent='Guardando…';fetch('/api/guardar').then(r=>r.json()).then(d=>{ce('histMsg').textContent='Guardado en '+d.destino+' ('+d.guardados+' incidentes)';histLoad();}).catch(e=>ce('histMsg').textContent='Error: '+e);}
 function histLoad(){fetch('/api/historial').then(r=>r.json()).then(d=>{ce('histDest').textContent='destino: '+d.destino;
   ce('histBody').innerHTML=(d.items||[]).map(x=>{const col=SEV[x.severidad]||'#888';return `<tr><td style=color:var(--mut)>${esc((x.ts||'').replace('T',' ').slice(0,19))}</td><td class=mono>${esc(x.ip)}</td><td><span class=pill style="background:${col}22;color:${col}">${esc(x.severidad)}</span></td><td class=mono>${esc(x.eventos)}</td><td>${esc(x.tipos||'')} <span class=tag>${esc(x.mitre)}</span></td><td>${esc(x.fuente)}</td></tr>`;}).join('')||'<tr><td colspan=6 style="color:var(--mut);padding:14px">Sin registros todavía. Pulsa "Guardar snapshot actual".</td></tr>';}).catch(e=>{});}
@@ -330,6 +362,7 @@ function render(){if(!D)return;const w=D.web,s=w.stats;
   const lvl=s.criticos?['CRÍTICO','var(--red)']:s.incidentes?['ELEVADO','var(--amb)']:['NORMAL','var(--grn)'];
   ce('cLevel').textContent=lvl[0];ce('cLevel').style.color=lvl[1];ce('navWeb').textContent=s.incidentes;
   document.body.classList.toggle('alert',s.criticos>0);
+  if(sndOn&&s.criticos>(prev.crit||0))alarma();
   {const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);ticker(w.incidentes,ipP);}
   if(cur==='resumen'){
     animNum(ce('kPet'),s.procesados);animNum(ce('kAtk'),s.ataques);animNum(ce('kInc'),s.incidentes);animNum(ce('kCrit'),s.criticos);
@@ -403,7 +436,7 @@ function topo(w){
     pkts+=pk(id,c,3,2.4);});
   atks.forEach((it,k)=>{const c=SEV[it.sev]||'#ff5d6e',x=150+k*150,y=476,bl=bloq.includes(it.ip),id='pa'+k;
     paths+=`<path id=${id} d="M${x} ${y-16} Q ${x} 330 340 202" stroke="${bl?'#55627a':c}" stroke-width=1.3 fill=none opacity=.32 stroke-dasharray="5 6" />`;
-    nodes+=`<g><polygon points="${x},${y-16} ${x+13},${y+9} ${x-13},${y+9}" fill="${c}22" stroke="${c}" stroke-width=1.7 /><text x=${x} y=${y+7} font-size=14 font-weight=700 text-anchor=middle fill="${c}">!</text><text x=${x} y=${y+28} fill="${c}" font-size=12.5 text-anchor=middle>${esc(it.ip)}</text>${bl?`<text x=${x} y=${y-22} font-size=13 text-anchor=middle>🔒</text>`:''}</g>`;
+    nodes+=`<g class=atkn style="animation-delay:${(k*0.45).toFixed(2)}s"><polygon points="${x},${y-16} ${x+13},${y+9} ${x-13},${y+9}" fill="${c}22" stroke="${c}" stroke-width=1.7 /><text x=${x} y=${y+7} font-size=14 font-weight=700 text-anchor=middle fill="${c}">!</text><text x=${x} y=${y+28} fill="${c}" font-size=12.5 text-anchor=middle>${esc(it.ip)}</text>${bl?`<text x=${x} y=${y-22} font-size=13 text-anchor=middle>🔒</text>`:''}</g>`;
     pkts+= bl? pkStop(id,c,2,1.8) : pk(id,c,3,1.8);});
   const defs=`<defs><filter id=glow x=-60% y=-60% width=220% height=220%><feGaussianBlur stdDeviation=2.6 result=b /><feMerge><feMergeNode in=b /><feMergeNode in=SourceGraphic /></feMerge></filter><filter id=soft x=-40% y=-40% width=180% height=180%><feDropShadow dx=0 dy=3 stdDeviation=6 flood-color=#000 flood-opacity=.5 /></filter><linearGradient id=fwg x1=0 y1=0 x2=1 y2=1><stop offset=0 stop-color=#12324a /><stop offset=1 stop-color=#0c1623 /></linearGradient></defs>`;
   ce('topo').innerHTML=`<svg viewBox="0 0 1000 520" style=width:100%;height:auto>${defs}
