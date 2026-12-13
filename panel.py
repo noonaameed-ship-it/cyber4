@@ -366,13 +366,33 @@ function consola(feed){const b=ce('consoleBox');if(!b)return;const keys=new Set(
   b.innerHTML=(feed||[]).map(f=>{const k=f.hora+f.ip+f.ruta;keys.add(k);const nw=!lastKeys.has(k);
    return `<div class="cl ${f.cat==='ataque'?'atk':'ok'} ${nw?'in':''}"><span class=t>${esc(f.hora)}</span> <span class=ip>${esc(f.ip)}</span> ${esc(f.metodo)} ${esc(f.ruta)} <span class=b>${f.codigo}</span></div>`;}).join('')+'<div class=cl style=margin-top:6px><span class=t>cyber4@soc</span>:~$ <span class=cur2>▍</span></div>';lastKeys=keys;}
 function mitre(mx){ce('mitreBox').innerHTML=(mx||[]).map(m=>`<div class="mcell ${m.observado?'on':''}"><div class=tac>${esc(m.tactica)}</div><div class=tec>${esc(m.tecnica)}</div><div>${esc(m.nombre)}</div><div class=d>${esc(m.desc)}</div><div style=margin-top:8px><span class=pill style="background:${m.observado?'rgba(255,93,110,.15)':'rgba(124,135,152,.12)'};color:${m.observado?'#ff5d6e':'#7c8798'}">${m.observado?'● Detectada':'○ Sin señales'}</span></div></div>`).join('<div class=kcarrow>➜</div>');}
-function topo(w){const act=w.activos&&w.activos.length?w.activos:[{nombre:'web-01',estado:'OK'},{nombre:'web-02',estado:'OK'},{nombre:'api-01',estado:'OK'},{nombre:'tienda-01',estado:'OK'}];
-  const bloq=w.bloqueadas||[],atks=(w.incidentes||[]).slice(0,4),sy=i=>70+i*70;
-  const servers=act.slice(0,4).map((a,i)=>{const col=a.estado==='Crítico'?'#ff5d6e':a.estado==='Atención'?'#ffb340':'#34d399';
-   return `<line x1=560 y1=150 x2=760 y2=${sy(i)} stroke="${col}" stroke-width=1.3 opacity=.45 /><g><rect x=760 y=${sy(i)-22} width=150 height=44 rx=9 fill="var(--panel2)" stroke="${col}" stroke-width=1.5 /><text x=784 y=${sy(i)+5} font-size=15>🖥</text><text x=806 y=${sy(i)+5} fill="var(--ink2)" font-size=12>${esc(a.nombre)}</text></g>`;}).join('');
-  const atkN=atks.map((it,k)=>{const col=SEV[it.sev]||'#ff5d6e',x=120+k*95,y=430,bl=bloq.includes(it.ip);
-   return `<line x1=${x} y1=${y-14} x2=330 y2=168 stroke="${bl?'#55627a':col}" stroke-width=1.5 stroke-dasharray="5 6" class="${bl?'':'flow'}" opacity=.8 /><polygon points="${x},${y-12} ${x+10},${y+7} ${x-10},${y+7}" fill="${col}22" stroke="${col}" stroke-width=1.4 /><text x=${x} y=${y+22} fill="${col}" font-size=9.5 text-anchor=middle>${esc(it.ip)}</text>${bl?`<text x=${x} y=${y-20} font-size=12 text-anchor=middle>🔒</text>`:''}`;}).join('');
-  ce('topo').innerHTML=`<svg viewBox="0 0 950 480" style=width:100%;height:auto><text x=120 y=150 font-size=26 text-anchor=middle>🌐</text><text x=120 y=182 fill="var(--mut)" font-size=12 text-anchor=middle>Internet</text><line x1=150 y1=150 x2=300 y2=150 stroke="var(--line2)" stroke-width=2 /><rect x=300 y=122 width=62 height=56 rx=10 fill="var(--panel2)" stroke="var(--acc)" stroke-width=1.8 /><text x=331 y=157 font-size=20 text-anchor=middle>🛡</text><text x=331 y=198 fill="var(--mut)" font-size=12 text-anchor=middle>Firewall</text><line x1=362 y1=150 x2=560 y2=150 stroke="var(--line2)" stroke-width=2 /><circle cx=560 cy=150 r=5 fill="var(--acc)" />${servers}${atkN}</svg><div class=legend><span><span class=dot style=background:#34d399></span>Servidor sano</span><span><span class=dot style=background:#ff5d6e></span>Bajo ataque</span><span>🔒 IP bloqueada</span></div>`;}
+function topo(w){
+  const act=w.activos&&w.activos.length?w.activos:[{nombre:'web-01',estado:'OK'},{nombre:'web-02',estado:'OK'},{nombre:'api-01',estado:'OK'},{nombre:'tienda-01',estado:'OK'}];
+  const bloq=w.bloqueadas||[],atks=(w.incidentes||[]).slice(0,4);
+  const sig=JSON.stringify([act.map(a=>a.nombre+a.estado),atks.map(i=>i.ip+i.sev),bloq]);
+  if(ce('topo').dataset.sig===sig)return; ce('topo').dataset.sig=sig;
+  const col=e=>e==='Crítico'?'#ff5d6e':e==='Atención'?'#ffab38':'#34d399';
+  const pk=(id,c,n,dur)=>{let o='';for(let k=0;k<n;k++)o+=`<circle r=3 fill="${c}" filter=url(#glow)><animateMotion dur=${dur}s begin=${(k*dur/n).toFixed(2)}s repeatCount=indefinite><mpath xlink:href=#${id} href=#${id} /></animateMotion></circle>`;return o;};
+  const pkStop=(id,c,n,dur)=>{let o='';for(let k=0;k<n;k++)o+=`<circle r=2.8 fill="${c}" filter=url(#glow)><animateMotion dur=${dur}s begin=${(k*dur/n).toFixed(2)}s repeatCount=indefinite keyPoints="0;0.78" keyTimes="0;1" calcMode=linear><mpath xlink:href=#${id} href=#${id} /></animateMotion></circle>`;return o;};
+  const sy=i=>72+i*66;let paths='',nodes='',pkts='';
+  act.slice(0,4).forEach((a,i)=>{const c=col(a.estado),y=sy(i),id='ps'+i;
+    paths+=`<path id=${id} d="M566 150 C660 150 690 ${y} 772 ${y}" stroke="${c}" stroke-width=1.1 fill=none opacity=.28 />`;
+    nodes+=`<g><rect x=772 y=${y-19} width=152 height=38 rx=9 fill=var(--panel2) stroke="${c}" stroke-width=1.4 /><text x=794 y=${y+5} font-size=14>🖥</text><text x=815 y=${y+5} fill=var(--ink2) font-size=11.5>${esc(a.nombre)}</text></g>`;
+    pkts+=pk(id,c,2,2.4);});
+  atks.forEach((it,k)=>{const c=SEV[it.sev]||'#ff5d6e',x=120+k*92,y=408,bl=bloq.includes(it.ip),id='pa'+k;
+    paths+=`<path id=${id} d="M${x} ${y-12} Q ${x} 300 330 176" stroke="${bl?'#55627a':c}" stroke-width=1.1 fill=none opacity=.3 stroke-dasharray="4 5" />`;
+    nodes+=`<g><polygon points="${x},${y-12} ${x+9},${y+6} ${x-9},${y+6}" fill="${c}22" stroke="${c}" stroke-width=1.3 /><text x=${x} y=${y+20} fill="${c}" font-size=9 text-anchor=middle>${esc(it.ip)}</text>${bl?`<text x=${x} y=${y-17} font-size=11 text-anchor=middle>🔒</text>`:''}</g>`;
+    pkts+= bl? pkStop(id,c,2,1.8) : pk(id,c,2,1.8);});
+  const defs=`<defs><filter id=glow x=-60% y=-60% width=220% height=220%><feGaussianBlur stdDeviation=2.2 result=b /><feMerge><feMergeNode in=b /><feMergeNode in=SourceGraphic /></feMerge></filter></defs>`;
+  ce('topo').innerHTML=`<svg viewBox="0 0 960 456" style=width:100%;height:auto>${defs}
+   <path id=pin d="M120 150 H300" stroke=var(--line2) stroke-width=1.4 fill=none opacity=.5 /><path id=pfw d="M362 150 H560" stroke=var(--line2) stroke-width=1.4 fill=none opacity=.5 />
+   ${paths}
+   <text x=90 y=150 font-size=24 text-anchor=middle>🌐</text><text x=90 y=180 fill=var(--mut) font-size=11 text-anchor=middle>Internet</text>
+   <rect x=300 y=124 width=62 height=54 rx=10 fill=var(--panel2) stroke=var(--acc) stroke-width=1.8 /><text x=331 y=157 font-size=19 text-anchor=middle>🛡</text><text x=331 y=196 fill=var(--mut) font-size=11 text-anchor=middle>Firewall</text>
+   <circle cx=563 cy=150 r=6 fill=var(--acc) /><text x=563 y=127 fill=var(--mut) font-size=10 text-anchor=middle>switch</text>
+   ${nodes}${pk('pin','#5b9bff',3,1.7)}${pk('pfw',CV('--acc'),3,1.7)}${pkts}
+  </svg>
+  <div class=legend><span><span class=dot style=background:#5b9bff></span>Tráfico entrante</span><span><span class=dot style=background:#34d399></span>Servidor sano</span><span><span class=dot style=background:#ff5d6e></span>Bajo ataque</span><span>🔒 IP bloqueada (cortada en el firewall)</span></div>`;}
 function initMapa(){if(mapReady){updateMapa();return;}fetch('/world.json').then(r=>r.json()).then(wj=>{echarts.registerMap('world',wj);C.cMapa=echarts.init(ce('cMapa'));
    C.cMapa.setOption({backgroundColor:'transparent',geo:{map:'world',roam:true,zoom:1.2,center:[-30,20],silent:true,itemStyle:{areaColor:CV('--panel2'),borderColor:CV('--line2'),borderWidth:.6},emphasis:{disabled:true}},
     series:[{name:'arc',type:'lines',coordinateSystem:'geo',zlevel:2,effect:{show:true,period:5,trailLength:.6,symbol:'circle',symbolSize:3.4,color:CV('--ink')},lineStyle:{width:1,opacity:.5,curveness:.3},blendMode:'lighter',data:[]},
