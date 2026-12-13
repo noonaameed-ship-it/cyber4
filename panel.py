@@ -31,6 +31,14 @@ def registrar(app, vivo):
     def world_json():
         return send_file("world.json")
 
+    @app.route("/media/<path:nombre>")
+    def media(nombre):
+        import os
+        ruta = os.path.join("media", os.path.basename(nombre))
+        if os.path.exists(ruta):
+            return send_file(ruta)
+        return ("no encontrado", 404)
+
     @app.route("/api/panel")
     def api_panel():
         data = vivo.snapshot()
@@ -103,7 +111,8 @@ main{flex:1;min-width:0;display:flex;flex-direction:column;height:100vh;overflow
 .kpi{border:1px solid transparent;background:
  linear-gradient(var(--panel),var(--panel)) padding-box,
  linear-gradient(135deg,var(--kc,var(--acc)),transparent 70%) border-box}
-.kpi::after{content:"";position:absolute;inset:0;border-radius:16px;box-shadow:0 0 50px -24px var(--kc,var(--acc));pointer-events:none}
+.kpi::after{content:"";position:absolute;inset:0;border-radius:16px;box-shadow:0 0 50px -24px var(--kc,var(--acc));pointer-events:none;animation:breathe 5s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:.55}50%{opacity:1}}
 .kpi .n{font-size:34px;font-weight:800;line-height:1;letter-spacing:-1px;font-variant-numeric:tabular-nums}
 .kpi .l{color:var(--mut);font-size:11px;margin-top:5px;text-transform:uppercase;letter-spacing:.6px;font-weight:600}
 .kpi .foot{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
@@ -364,11 +373,13 @@ function topo(w){const act=w.activos&&w.activos.length?w.activos:[{nombre:'web-0
   ce('topo').innerHTML=`<svg viewBox="0 0 950 480" style=width:100%;height:auto><text x=120 y=150 font-size=26 text-anchor=middle>🌐</text><text x=120 y=182 fill="var(--mut)" font-size=12 text-anchor=middle>Internet</text><line x1=150 y1=150 x2=300 y2=150 stroke="var(--line2)" stroke-width=2 /><rect x=300 y=122 width=62 height=56 rx=10 fill="var(--panel2)" stroke="var(--acc)" stroke-width=1.8 /><text x=331 y=157 font-size=20 text-anchor=middle>🛡</text><text x=331 y=198 fill="var(--mut)" font-size=12 text-anchor=middle>Firewall</text><line x1=362 y1=150 x2=560 y2=150 stroke="var(--line2)" stroke-width=2 /><circle cx=560 cy=150 r=5 fill="var(--acc)" />${servers}${atkN}</svg><div class=legend><span><span class=dot style=background:#34d399></span>Servidor sano</span><span><span class=dot style=background:#ff5d6e></span>Bajo ataque</span><span>🔒 IP bloqueada</span></div>`;}
 function initMapa(){if(mapReady){updateMapa();return;}fetch('/world.json').then(r=>r.json()).then(wj=>{echarts.registerMap('world',wj);C.cMapa=echarts.init(ce('cMapa'));
    C.cMapa.setOption({backgroundColor:'transparent',geo:{map:'world',roam:true,zoom:1.2,center:[-30,20],silent:true,itemStyle:{areaColor:CV('--panel2'),borderColor:CV('--line2'),borderWidth:.6},emphasis:{disabled:true}},
-    series:[{name:'arc',type:'lines',coordinateSystem:'geo',zlevel:2,effect:{show:true,period:4,trailLength:.25,symbol:'arrow',symbolSize:5,color:CV('--ink')},lineStyle:{width:1,opacity:.55,curveness:.3},data:[]},
+    series:[{name:'arc',type:'lines',coordinateSystem:'geo',zlevel:2,effect:{show:true,period:5,trailLength:.6,symbol:'circle',symbolSize:3.4,color:CV('--ink')},lineStyle:{width:1,opacity:.5,curveness:.3},blendMode:'lighter',data:[]},
+     {name:'arc2',type:'lines',coordinateSystem:'geo',zlevel:2,effect:{show:true,period:5,delay:2500,trailLength:.6,symbol:'circle',symbolSize:2.6,color:CV('--acc')},lineStyle:{width:0,opacity:0,curveness:.3},data:[]},
      {name:'atk',type:'effectScatter',coordinateSystem:'geo',zlevel:3,rippleEffect:{brushType:'stroke',scale:3.2},symbolSize:8,data:[]},
      {name:'sede',type:'effectScatter',coordinateSystem:'geo',zlevel:4,rippleEffect:{scale:5},symbolSize:13,itemStyle:{color:CV('--acc')},label:{show:true,formatter:'Lima',position:'right',color:CV('--acc'),fontSize:11},data:[]}]});mapReady=true;updateMapa();});}
 function updateMapa(){if(!mapReady||!D||!C.cMapa)return;const sede=D.sede,geo=D.geo||[];
-  C.cMapa.setOption({series:[{name:'arc',data:geo.map(g=>({coords:[[g.lon,g.lat],[sede.lon,sede.lat]],lineStyle:{color:SEV[g.sev]||'#5b9bff'}}))},
+  const arcs=geo.map(g=>({coords:[[g.lon,g.lat],[sede.lon,sede.lat]],lineStyle:{color:SEV[g.sev]||'#5b9bff'}}));
+  C.cMapa.setOption({series:[{name:'arc',data:arcs},{name:'arc2',data:arcs},
    {name:'atk',data:geo.map(g=>({name:(FLAG[g.pais]||'')+' '+g.pais+' · '+g.ip,value:[g.lon,g.lat,g.eventos],itemStyle:{color:SEV[g.sev]||'#5b9bff'}}))},
    {name:'sede',data:[{name:sede.nombre,value:[sede.lon,sede.lat]}]}]});}
 function applyTheme(t){const light=t==='light';document.documentElement.setAttribute('data-theme',light?'light':'dark');
@@ -548,6 +559,20 @@ footer .sp{margin-left:auto}
       <div class=fc><div class=ic><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /><path d="M9 12l2 2 4-4" /></svg></div><h3>Mitigación</h3><p>Bloquea la IP con un clic y genera reglas listas para iptables, Nginx y fail2ban.</p></div>
       <div class=fc><div class=ic><svg viewBox="0 0 24 24"><path d="M4 4h16v12H5.2L4 17.5z" /></svg></div><h3>Alertas por correo</h3><p>Aviso automático por SMTP ante incidentes críticos, con deduplicación.</p></div>
       <div class=fc><div class=ic><svg viewBox="0 0 24 24"><rect x=4 y=10 width=16 height=11 rx=2 /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg></div><h3>VPN / IPsec</h3><p>Se conecta por SSH a tu Mikrotik y detecta intrusiones sobre el túnel (fuerza bruta, escaneo, peers no autorizados).</p></div>
+    </div>
+  </section>
+
+  <section class=sec>
+    <div class=eyebrow>Vista previa</div>
+    <h2>El centro de operaciones, en vivo</h2>
+    <p class=lead>Mapa mundial de amenazas, incidentes priorizados, consola en tiempo real y análisis IPsec — todo en una sola pantalla, con datos en movimiento.</p>
+    <div class=win style="margin-top:6px">
+      <div class=winbar><i style=background:#ff5f57></i><i style=background:#febc2e></i><i style=background:#28c840></i><span class=u>cyber4 · /app</span><span class=on><span class=dotp></span>EN VIVO</span></div>
+      <img src="/media/preview.png" alt="Panel Cyber4 en vivo" style="width:100%;display:block" />
+    </div>
+    <div class=win style="margin-top:16px">
+      <div class=winbar><i style=background:#ff5f57></i><i style=background:#febc2e></i><i style=background:#28c840></i><span class=u>cyber4 · mapa de amenazas</span><span class=on><span class=dotp></span>EN VIVO</span></div>
+      <img src="/media/map.png" alt="Mapa mundial de amenazas" style="width:100%;display:block" />
     </div>
   </section>
 
