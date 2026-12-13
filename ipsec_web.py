@@ -447,6 +447,8 @@ function pintar(d){
         <span class=pill style="background:${col}22;color:${col};border:1px solid ${col}">${esc(i.severidad)}</span></h3>
       <div class=meta>${i.eventos} eventos · ${esc(i.tipos.join(', '))} · MITRE ${esc(i.mitre)} · confianza ${esc(i.confianza)} · puertos ${esc((i.puertos||[]).join(', ')||'—')}</div>
       <div class=det id=det${idx}>
+        <div class=row style="gap:10px;margin-bottom:10px"><button class=sec onclick="bloquearIp('${i.ip}',this)" style="background:#ff5d6e;color:#fff">⛔ Bloquear ${esc(i.ip)}</button>
+          <button class=sec onclick="location.href='/api/ipsec/reglas?ip=${encodeURIComponent(i.ip)}'">⬇ Reglas RouterOS</button></div>
         <b style="color:${col}">Recomendaciones de mitigación</b><ul>${recs}</ul>
         <b style="color:${col}">Evidencia (muestras del log)</b>
         <table><tr><th>Hora</th><th>Tipo</th><th>Mensaje</th></tr>${evid}</table>
@@ -497,6 +499,7 @@ function pintar(d){
   dibujarCharts(d);
 }
 
+function bloquearIp(ip,btn){fetch('/api/bloquear?ip='+encodeURIComponent(ip)).then(r=>r.json()).then(d=>{if(btn){btn.textContent='✓ '+ip+' bloqueada';btn.style.background='#2ddf9b';btn.style.color='#04121a';}});}
 function buildTunnel(d){
   const ctx=d.contexto||{};
   const peer=(d.peers&&d.peers[0]&&d.peers[0].remote)||'Oficina / peer';

@@ -280,6 +280,14 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
           <span id=histMsg style="color:var(--mut);font-size:12px"></span></div>
         <table class=tbl><thead><tr><th>Fecha</th><th>Origen</th><th>Severidad</th><th>Eventos</th><th>Técnica</th><th>Fuente</th></tr></thead><tbody id=histBody></tbody></table>
       </div>
+      <div class=card><h3>Comparar dos análisis · antes vs después</h3>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+          <select id=cmpA onchange="cmpRun()" style="background:var(--panel2);border:1px solid var(--line);border-radius:9px;color:var(--ink);padding:8px 11px;font-size:12.5px"></select>
+          <span style="color:var(--mut)">vs</span>
+          <select id=cmpB onchange="cmpRun()" style="background:var(--panel2);border:1px solid var(--line);border-radius:9px;color:var(--ink);padding:8px 11px;font-size:12.5px"></select>
+        </div>
+        <div id=cmpOut><span style="color:var(--mut);font-size:13px">Guarda al menos dos snapshots para comparar.</span></div>
+      </div>
     </section>
     <section class=sec id=s_config>
       <div class=bento>
@@ -341,8 +349,25 @@ function testAlert(){ce('cfgAlertMsg').textContent='Enviando…';fetch('/api/tes
 /* replay del ataque */
 function replay(){if(!D)return;ce('topo').dataset.sig='';topo(D.web);}
 function histSave(){ce('histMsg').textContent='Guardando…';fetch('/api/guardar').then(r=>r.json()).then(d=>{ce('histMsg').textContent='Guardado en '+d.destino+' ('+d.guardados+' incidentes)';histLoad();}).catch(e=>ce('histMsg').textContent='Error: '+e);}
+let histSnaps=[];
 function histLoad(){fetch('/api/historial').then(r=>r.json()).then(d=>{ce('histDest').textContent='destino: '+d.destino;
-  ce('histBody').innerHTML=(d.items||[]).map(x=>{const col=SEV[x.severidad]||'#888';return `<tr><td style=color:var(--mut)>${esc((x.ts||'').replace('T',' ').slice(0,19))}</td><td class=mono>${esc(x.ip)}</td><td><span class=pill style="background:${col}22;color:${col}">${esc(x.severidad)}</span></td><td class=mono>${esc(x.eventos)}</td><td>${esc(x.tipos||'')} <span class=tag>${esc(x.mitre)}</span></td><td>${esc(x.fuente)}</td></tr>`;}).join('')||'<tr><td colspan=6 style="color:var(--mut);padding:14px">Sin registros todavía. Pulsa "Guardar snapshot actual".</td></tr>';}).catch(e=>{});}
+  ce('histBody').innerHTML=(d.items||[]).map(x=>{const col=SEV[x.severidad]||'#888';return `<tr><td style=color:var(--mut)>${esc((x.ts||'').replace('T',' ').slice(0,19))}</td><td class=mono>${esc(x.ip)}</td><td><span class=pill style="background:${col}22;color:${col}">${esc(x.severidad)}</span></td><td class=mono>${esc(x.eventos)}</td><td>${esc(x.tipos||'')} <span class=tag>${esc(x.mitre)}</span></td><td>${esc(x.fuente)}</td></tr>`;}).join('')||'<tr><td colspan=6 style="color:var(--mut);padding:14px">Sin registros todavía. Pulsa "Guardar snapshot actual".</td></tr>';
+  const byTs={};(d.items||[]).forEach(x=>{(byTs[x.ts]=byTs[x.ts]||[]).push(x);});
+  histSnaps=Object.entries(byTs).sort((a,b)=>a[0]<b[0]?1:-1);
+  const opts=histSnaps.map(([ts,rows],i)=>`<option value="${i}">${esc((ts||'').replace('T',' ').slice(0,19))} · ${rows.length} inc</option>`).join('');
+  if(ce('cmpA')){ce('cmpA').innerHTML=opts;ce('cmpB').innerHTML=opts;if(histSnaps.length>1){ce('cmpA').value=1;ce('cmpB').value=0;}cmpRun();}
+  }).catch(e=>{});}
+function cmpRun(){if(!ce('cmpA'))return;if(histSnaps.length<2){ce('cmpOut').innerHTML='<span style="color:var(--mut);font-size:13px">Guarda al menos dos snapshots para comparar.</span>';return;}
+  const A=histSnaps[+ce('cmpA').value],B=histSnaps[+ce('cmpB').value];if(!A||!B)return;
+  const ra=A[1],rb=B[1],ipsA=new Set(ra.map(x=>x.ip)),ipsB=new Set(rb.map(x=>x.ip));
+  const nuevas=[...ipsB].filter(ip=>!ipsA.has(ip)),resueltas=[...ipsA].filter(ip=>!ipsB.has(ip));
+  const critA=ra.filter(x=>x.severidad==='Crítica').length,critB=rb.filter(x=>x.severidad==='Crítica').length;
+  const kpi=(l,a,b)=>{const dd=b-a;return `<div class=srv style=text-align:center><div style="color:var(--mut);font-size:11px">${l}</div><div style="font-size:22px;font-weight:800;margin:3px 0">${a} → ${b}</div><div style="font-size:12px;color:${dd>0?'var(--red)':dd<0?'var(--grn)':'var(--mut)'}">${dd>0?'▲ +'+dd:dd<0?'▼ '+dd:'sin cambio'}</div></div>`;};
+  ce('cmpOut').innerHTML=`<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px">${kpi('Incidentes',ra.length,rb.length)}${kpi('Críticos',critA,critB)}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+     <div><div style="color:var(--red);font-size:11px;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Nuevas (${nuevas.length})</div>${nuevas.map(ip=>`<div class=mono style="font-size:12.5px;color:#ff93a0">+ ${esc(ip)}</div>`).join('')||'<span style=color:var(--mut)>—</span>'}</div>
+     <div><div style="color:var(--grn);font-size:11px;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Resueltas (${resueltas.length})</div>${resueltas.map(ip=>`<div class=mono style="font-size:12.5px;color:#79b89f">− ${esc(ip)}</div>`).join('')||'<span style=color:var(--mut)>—</span>'}</div>
+    </div>`;}
 
 function animNum(el,to){const from=+(el.dataset.v||0);if(from===to){el.textContent=to;return;}
   el.dataset.v=to;const t0=performance.now();
