@@ -283,6 +283,10 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
     </section>
     <section class=sec id=s_campana>
       <div class=bento>
+        <div class="card col3 kpi" style="--kc:var(--acc)"><div class=n id=kCob style=color:var(--acc)>0%</div><div class=l>Cobertura MITRE</div><div class=foot><span class=mono style=color:var(--mut);font-size:11px id=kCobD>0 técnicas</span></div></div>
+        <div class="card col3 kpi" style="--kc:var(--grn)"><div class=n id=kMit style=color:var(--grn)>0%</div><div class=l>Tasa de mitigación</div><div class=foot><span class=mono style=color:var(--mut);font-size:11px id=kMitD>0 bloqueadas</span></div></div>
+        <div class="card col3 kpi" style="--kc:var(--amb)"><div class=n id=kRie style=color:var(--amb)>0</div><div class=l>Riesgo medio</div><div class=foot><span class=mono style=color:var(--mut);font-size:11px>score promedio /100</span></div></div>
+        <div class="card col3 kpi" style="--kc:var(--blue)"><div class=n id=kPais style=color:var(--blue)>0</div><div class=l>Países de origen</div><div class=foot><span class=mono style=color:var(--mut);font-size:11px id=kPaisD>—</span></div></div>
         <div class="card col12"><h3>Panorama de la campaña <span class=tag id=campBadge style=margin-left:8px>—</span></h3><div id=campRep style="font-size:14px;line-height:1.7;color:var(--ink2)"></div></div>
         <div class="card col12"><h3>Tablero kill-chain · progreso de los atacantes por fase <span style="float:right;font-size:11px;color:var(--mut);text-transform:none;letter-spacing:0">cada IP avanza de izquierda a derecha</span></h3><div id=campBoard style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px"></div></div>
       </div>
@@ -558,6 +562,17 @@ function correlacion(inc){if(corrHist){corrPinta(inc);}
   fetch('/api/historial').then(r=>r.json()).then(d=>{corrHist=(d.items||[]);corrPinta(inc);}).catch(()=>{corrHist=corrHist||[];corrPinta(inc);});}
 /* ===== Panorama de campaña + tablero kill-chain global ===== */
 function campana(inc){const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);
+  // KPIs SOC
+  const mi=D.web.mitre||[];const obs=mi.filter(m=>m.observado).length;
+  const cob=mi.length?Math.round(obs/mi.length*100):0;
+  const bloq=(D.web.bloqueadas||[]).length,ni=(inc||[]).length;
+  const mit=ni?Math.round(bloq/ni*100):0;
+  const rie=ni?Math.round((inc.reduce((a,i)=>a+riesgo(i,ipP[i.ip]).score,0))/ni):0;
+  const pset=new Set((inc||[]).map(i=>ipP[i.ip]||'—'));
+  if(ce('kCob')){ce('kCob').textContent=cob+'%';ce('kCobD').textContent=obs+'/'+mi.length+' técnicas';}
+  if(ce('kMit')){ce('kMit').textContent=mit+'%';ce('kMitD').textContent=bloq+' de '+ni+' bloqueadas';}
+  if(ce('kRie'))ce('kRie').textContent=rie;
+  if(ce('kPais')){ce('kPais').textContent=pset.size;ce('kPaisD').textContent=[...pset].slice(0,3).join(', ')||'—';}
   const board=ce('campBoard');
   const cols={recon:[],acceso:[],ejec:[],impacto:[]};
   let maxFase=-1;const paises=new Set();
