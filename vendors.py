@@ -142,10 +142,13 @@ def _generico(linea):
     hora = (_HORA.search(linea).group(1) if _HORA.search(linea) else "")
     cat = "informativo"
     if re.search(r"failed password|authentication fail|invalid user|login incorrect|"
-                 r"access denied|auth.*fail|failed login", low):
+                 r"login failure|access denied|auth.*fail|failed login|"
+                 r"user .* from .* via (ssh|telnet|winbox|ftp)|bad password", low):
         cat = "auth_fallida"
+        if re.search(r"via (ssh)", low):
+            puerto = "22"
     elif re.search(r"port-security|mac.*violation|portaccess.*deny|lockout|"
-                   r"possible break-?in|too many authentication", low):
+                   r"possible break-?in|too many authentication|dropped|denied", low):
         cat = "escaneo_vpn"
     elif re.search(r"ipsec|ike|phase.?1|phase.?2", low) and re.search(r"fail|error|deny", low):
         cat = "negociacion_fallida"
@@ -210,11 +213,19 @@ _PARSERS = {"fortigate": _fortigate, "cisco": _cisco, "strongswan": _strongswan,
 
 def _mikrotik(lineas):
     import motor_ipsec
-    ev, _ = motor_ipsec.ingesta(lineas)
-    ev = motor_ipsec.detectar(ev)
-    for e in ev:
+    ipsec_lns = [l for l in lineas if "ipsec" in l.lower()]
+    otras = [l for l in lineas if "ipsec" not in l.lower()]
+    eventos = []
+    if ipsec_lns:
+        ev, _ = motor_ipsec.ingesta(ipsec_lns)
+        eventos.extend(motor_ipsec.detectar(ev))
+    for l in otras:                      # login failures, port-scan, etc. (no-IPsec)
+        e = _generico(l)
+        if e:
+            eventos.append(e)
+    for e in eventos:
         e["vendor"] = "mikrotik"
-    return ev
+    return eventos
 
 
 def normalizar(lineas, vendor="auto"):
