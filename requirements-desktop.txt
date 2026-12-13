@@ -1,0 +1,4 @@
+# Dependencias extra para la app de escritorio (ventana nativa) y su compilación.
+# Instala primero las normales:  pip install -r requirements.txt
+pywebview>=5.0
+pyinstaller>=6.0

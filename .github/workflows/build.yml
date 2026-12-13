@@ -1,0 +1,55 @@
+name: Compilar apps (Mac y Windows)
+
+# Compila Cyber4 como app de escritorio para macOS y Windows.
+# Se ejecuta manualmente (pestaña Actions -> "Run workflow") o al publicar un tag v*.
+# Los instaladores quedan como "Artifacts" para descargar.
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            sep: ":"
+            artifact: Cyber4-macOS
+          - os: windows-latest
+            sep: ";"
+            artifact: Cyber4-Windows
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller pywebview
+
+      - name: Compilar la app
+        run: >
+          pyinstaller --noconfirm --windowed --name Cyber4
+          --collect-all sklearn --collect-all scipy --collect-all pandas
+          --collect-all paramiko --collect-all webview
+          --hidden-import generar_dataset --hidden-import generar_ejemplos_ipsec
+          --add-data "echarts.min.js${{ matrix.sep }}."
+          --add-data "logs_ejemplo${{ matrix.sep }}logs_ejemplo"
+          --add-data "logs_ipsec${{ matrix.sep }}logs_ipsec"
+          desktop.py
+
+      - name: Subir el instalador
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/
+          if-no-files-found: error

@@ -19,6 +19,11 @@ cyber4_reglas_bloqueo.txt
 # config.py   <-- descomenta si guardas credenciales reales aquí
 credenciales_mikrotik.json
 
+# Compilación de la app de escritorio (PyInstaller)
+build/
+dist/
+*.spec
+
 # SO / editor
 .DS_Store
 Thumbs.db

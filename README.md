@@ -104,6 +104,47 @@ viene configurado. Si no hay SMTP, las alertas quedan registradas en `alertas.lo
 
 ---
 
+## 💻 App de escritorio (Mac / Windows)
+
+Cyber4 también corre como **app nativa** (ventana propia, sin navegador ni terminal):
+por dentro usa la misma interfaz, pero se abre con doble clic. El backend sigue
+haciendo el SSH al Mikrotik, cosa que un navegador por sí solo no puede.
+
+### Descargar la app ya compilada
+
+Las apps se compilan solas en **GitHub Actions**:
+
+1. En GitHub, pestaña **Actions** → workflow **"Compilar apps (Mac y Windows)"** → **Run workflow**
+   (o publica un tag `v1.0` y se dispara solo).
+2. Al terminar, descarga el **Artifact** `Cyber4-macOS` o `Cyber4-Windows`.
+3. Descomprime y ejecuta `Cyber4` (en Mac, `Cyber4.app`; en Windows, `Cyber4.exe`).
+
+> Una app de Mac solo puede compilarse en Mac y un `.exe` solo en Windows; por eso
+> la compilación la hacen los runners de GitHub, no una sola máquina.
+
+### Probar la ventana nativa sin compilar
+
+```bash
+pip install -r requirements.txt
+pip install pywebview        # backend de la ventana nativa
+python3 desktop.py
+```
+
+### Compilar localmente (opcional)
+
+```bash
+pip install -r requirements.txt -r requirements-desktop.txt
+pyinstaller --noconfirm --windowed --name Cyber4 \
+  --collect-all sklearn --collect-all scipy --collect-all pandas \
+  --collect-all paramiko --collect-all webview \
+  --hidden-import generar_dataset --hidden-import generar_ejemplos_ipsec \
+  --add-data "echarts.min.js:." \
+  --add-data "logs_ejemplo:logs_ejemplo" \
+  --add-data "logs_ipsec:logs_ipsec" \
+  desktop.py
+# En Windows usa ";" en vez de ":" en los --add-data.
+```
+
 ---
 
 ## 🔐 Módulo VPN / IPsec (Mikrotik)
