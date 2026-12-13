@@ -214,6 +214,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
   <a class=item data-s=mapa onclick="go('mapa')"><span class=ic><svg viewBox="0 0 24 24"><circle cx=12 cy=12 r=9 /><path d="M3 12h18" /><path d="M12 3c2.6 2.4 4 5.6 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.6-4-9s1.4-6.6 4-9z" /></svg></span>Mapa de amenazas</a>
   <a class=item data-s=web onclick="go('web')"><span class=ic><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z" /></svg></span>Tráfico web<span class=badge id=navWeb>0</span></a>
   <a class=item data-s=triaje onclick="go('triaje')"><span class=ic><svg viewBox="0 0 24 24"><path d="M3 12h4l2 6 4-14 2 8h6" /></svg></span>Triaje IA<span class=badge id=navTri>0</span></a>
+  <a class=item data-s=campana onclick="go('campana')"><span class=ic><svg viewBox="0 0 24 24"><path d="M4 4v16M4 5h13l-2 3 2 3H4" /></svg></span>Campaña</a>
   <div class=grp>Defensa</div>
   <a class=item data-s=vpn onclick="go('vpn')"><span class=ic><svg viewBox="0 0 24 24"><rect x=4 y=10 width=16 height=11 rx=2 /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg></span>VPN / IPsec</a>
   <a class=item data-s=mitre onclick="go('mitre')"><span class=ic><svg viewBox="0 0 24 24"><circle cx=12 cy=12 r=9 /><circle cx=12 cy=12 r=4.6 /><path d="M12 3v3M12 18v3M3 12h3M18 12h3" /></svg></span>MITRE ATT&CK</a>
@@ -280,6 +281,12 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
         <div class="card col12"><h3>Correlación de casos · misma IP en varias fuentes o en el tiempo <span style="float:right;font-size:11px;color:var(--mut);text-transform:none;letter-spacing:0">cruza tráfico web + IPsec + historial</span></h3><div id=corrList style="display:flex;flex-direction:column;gap:10px"></div></div>
       </div>
     </section>
+    <section class=sec id=s_campana>
+      <div class=bento>
+        <div class="card col12"><h3>Panorama de la campaña <span class=tag id=campBadge style=margin-left:8px>—</span></h3><div id=campRep style="font-size:14px;line-height:1.7;color:var(--ink2)"></div></div>
+        <div class="card col12"><h3>Tablero kill-chain · progreso de los atacantes por fase <span style="float:right;font-size:11px;color:var(--mut);text-transform:none;letter-spacing:0">cada IP avanza de izquierda a derecha</span></h3><div id=campBoard style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px"></div></div>
+      </div>
+    </section>
     <section class=sec id=s_vpn><iframe id=vpnFrame src="about:blank"></iframe></section>
     <section class=sec id=s_mitre><div class=card><h3>MITRE ATT&CK · técnicas observadas</h3><div class=mitreG id=mitreBox></div></div></section>
     <section class=sec id=s_consola><div class=card><h3>Consola en vivo · peticiones entrantes (tail -f)</h3><div class=console id=consoleBox></div></div></section>
@@ -332,7 +339,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
 <script>
 let D=null,C={},mapReady=false,vpnLoaded=false,cur='resumen';
 let prev={proc:0,atk:0,inc:0,crit:0},epsN=[],epsA=[],hist={pet:[],atk:[],inc:[]},lastKeys=new Set();
-const TITLES={resumen:'Resumen',mapa:'Mapa de amenazas',web:'Tráfico web',triaje:'Triaje IA',vpn:'VPN / IPsec',pipe:'Cómo funciona',consola:'Consola en vivo',mitre:'MITRE ATT&CK',historial:'Historial',config:'Configuración'};
+const TITLES={resumen:'Resumen',mapa:'Mapa de amenazas',web:'Tráfico web',triaje:'Triaje IA',campana:'Campaña',vpn:'VPN / IPsec',pipe:'Cómo funciona',consola:'Consola en vivo',mitre:'MITRE ATT&CK',historial:'Historial',config:'Configuración'};
 const SEV={'Crítica':'#ff5d6e','Alta':'#ffb340','Media':'#5b9bff','Baja':'#7c8798'};
 const FLAG={'Rusia':'🇷🇺','Ucrania':'🇺🇦','Alemania':'🇩🇪','Países Bajos':'🇳🇱','India':'🇮🇳','Brasil':'🇧🇷','Rumanía':'🇷🇴','Vietnam':'🇻🇳','Estados Unidos':'🇺🇸','China':'🇨🇳','Reino Unido':'🇬🇧','Francia':'🇫🇷','Nigeria':'🇳🇬','Corea del Sur':'🇰🇷','Irán':'🇮🇷','Turquía':'🇹🇷','México':'🇲🇽','Indonesia':'🇮🇩','Canadá':'🇨🇦','Sudáfrica':'🇿🇦','Perú':'🇵🇪'};
 const ce=id=>document.getElementById(id);
@@ -467,13 +474,20 @@ const MITRE_NOM={T1190:'Exploit de servicio público',T1110:'Fuerza bruta',T1046
 /* ===== Reputación de IP offline (threat-intel local, sin red) ===== */
 const REPUT=[
   {re:/^185\.220\.(100|101|102)\./,etq:'Nodo de salida Tor',w:16},
+  {re:/^(171\.25\.193|199\.87\.154|204\.13\.164|45\.154\.255)\./,etq:'Nodo de salida Tor',w:16},
   {re:/^45\.14[0-9]\./,etq:'Hosting abusivo (bulletproof)',w:14},
+  {re:/^(194\.165\.16|193\.32\.162|45\.9\.148)\./,etq:'Hosting abusivo (bulletproof)',w:14},
   {re:/^91\.219\.23[0-9]\./,etq:'Rango asociado a botnet',w:13},
+  {re:/^(185\.156\.7[0-3]|194\.26\.29)\./,etq:'C2 de malware conocido',w:15},
   {re:/^193\.142\.5[0-9]\./,etq:'Escáner masivo conocido',w:12},
+  {re:/^(89\.248\.16[0-9]|71\.6\.1(3[2-9]|9[0-9])|198\.20\.6[4-9])\./,etq:'Escáner masivo (Shodan/Censys-like)',w:11},
   {re:/^103\.(7[0-9]|8[0-9])\./,etq:'IP reportada por abuso SSH/HTTP',w:10},
-  {re:/^(5|46|176|178)\.188\./,etq:'Proxy anónimo',w:9}
+  {re:/^(43\.1(5[4-9]|6[0-9])|218\.92\.0)\./,etq:'Fuerza bruta SSH masiva',w:12},
+  {re:/^(5|46|176|178)\.188\./,etq:'Proxy anónimo / VPN comercial',w:9},
+  {re:/^(141\.98\.[0-9]|194\.147\.1[0-9])\./,etq:'Infraestructura de phishing',w:11},
+  {re:/^(192\.168|10\.|172\.(1[6-9]|2[0-9]|3[01])\.|127\.)/,etq:'IP interna/privada (posible pivote)',w:4}
 ];
-const PAIS_RISK={'Corea del Norte':7,'Rusia':5,'China':5,'Irán':5,'Rumanía':3,'Vietnam':3,'Nigeria':3,'Ucrania':3,'Brasil':2,'India':2,'Turquía':2};
+const PAIS_RISK={'Corea del Norte':7,'Rusia':5,'China':5,'Irán':5,'Bielorrusia':4,'Siria':4,'Rumanía':3,'Vietnam':3,'Nigeria':3,'Ucrania':3,'Pakistán':3,'Indonesia':2,'Brasil':2,'India':2,'Turquía':2,'Países Bajos':1};
 function reputacion(ip,pais){let w=0;const listas=[];
   for(const r of REPUT){if(r.re.test(ip||'')){if(r.w>w)w=r.w;listas.push(r.etq);}}
   const pr=PAIS_RISK[pais]||0;if(pr)listas.push('Geolocalización de alto riesgo ('+pais+')');
@@ -542,7 +556,28 @@ function corrPinta(inc){const box=ce('corrList');if(!box)return;
     </div>`;}).join(''):'<span style="color:var(--mut);font-size:13px">Sin correlaciones aún. Guarda snapshots o analiza IPsec para cruzar una misma IP entre fuentes y en el tiempo.</span>';}
 function correlacion(inc){if(corrHist){corrPinta(inc);}
   fetch('/api/historial').then(r=>r.json()).then(d=>{corrHist=(d.items||[]);corrPinta(inc);}).catch(()=>{corrHist=corrHist||[];corrPinta(inc);});}
-function triaje(inc){const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);correlacion(inc);
+/* ===== Panorama de campaña + tablero kill-chain global ===== */
+function campana(inc){const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);
+  const board=ce('campBoard');
+  const cols={recon:[],acceso:[],ejec:[],impacto:[]};
+  let maxFase=-1;const paises=new Set();
+  (inc||[]).forEach(i=>{paises.add(ipP[i.ip]||'—');const ch=killchain(i);
+    ch.forEach(s=>{cols[s.p.id].push({ip:i.ip,pais:ipP[i.ip],mitre:i.mitre,sev:i.sev});
+      const fi=KC_PHASES.findIndex(p=>p.id===s.p.id);if(fi>maxFase)maxFase=fi;});});
+  if(board)board.innerHTML=KC_PHASES.map(p=>{const items=cols[p.id];
+    return `<div style="background:var(--panel2);border:1px solid var(--line);border-top:3px solid ${p.col};border-radius:12px;padding:12px;min-height:120px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px"><b style="color:${p.col};font-size:12.5px">${esc(p.nom)}</b><span class=pill style="background:${p.col}22;color:${p.col}">${items.length}</span></div>
+      ${items.length?items.map(it=>`<div style="background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 9px;margin-bottom:6px"><b class=mono style="font-size:12px;color:var(--ink)">${FLAG[it.pais]||''} ${esc(it.ip)}</b><div style="font-size:10.5px;color:var(--mut)">${esc(it.mitre)} · ${esc(it.sev)}</div></div>`).join(''):'<div style="color:var(--mut);font-size:11.5px;padding:6px 0">sin actividad</div>'}
+    </div>`;}).join('');
+  const rep=ce('campRep');if(rep){const n=(inc||[]).length;
+    if(!n){rep.innerHTML='<b style=color:var(--grn)>Sin campaña activa.</b> No hay atacantes en progreso.';if(ce('campBadge')){ce('campBadge').textContent='inactiva';ce('campBadge').style.color='var(--grn)';}}
+    else{const faseN=maxFase>=0?KC_PHASES[maxFase].nom:'—',faseC=maxFase>=0?KC_PHASES[maxFase].col:'var(--mut)';
+      rep.innerHTML=`La campaña involucra <b style=color:var(--ink)>${n} IP${n>1?'s':''} atacantes</b> desde <b>${paises.size} país${paises.size>1?'es':''}</b> (${[...paises].map(esc).join(', ')}). `+
+        `El avance más profundo alcanzado es <b style=color:${faseC}>${esc(faseN)}</b>. `+
+        `${cols.ejec.length||cols.impacto.length?'<b style=color:#ff5d6e>Hay atacantes ejecutando o impactando — contención prioritaria.</b>':'Los atacantes aún no logran ejecución; reforzar el perímetro frena la campaña.'}`;
+      if(ce('campBadge')){const b=cols.impacto.length?['impacto activo','#ff5d6e']:cols.ejec.length?['ejecución en curso','#a78bfa']:['contenida en perímetro','#ffb340'];ce('campBadge').textContent=b[0];ce('campBadge').style.color=b[1];}}}
+}
+function triaje(inc){const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);correlacion(inc);campana(inc);
   const rep=sitReport(inc||[],ipP);
   if(ce('sitRep'))ce('sitRep').innerHTML=rep.txt;
   if(ce('sitBadge')){ce('sitBadge').textContent=rep.badge[0];ce('sitBadge').style.color=rep.badge[1];ce('sitBadge').style.borderColor=rep.badge[1]+'66';}
