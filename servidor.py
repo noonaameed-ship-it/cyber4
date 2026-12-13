@@ -184,6 +184,15 @@ def api_config_set():
     return jsonify({"ok": True, "umbrales": motor.UMBRALES, "webhook_ok": webhook.configurado()})
 
 
+@app.route("/api/simular")
+def api_simular():
+    """Inyecta una oleada de ataque sintética para demostración en vivo."""
+    esc = request.args.get("escenario") or None
+    inten = request.args.get("intensidad", 2)
+    res = VIVO.simular(esc, inten)
+    return jsonify({"ok": True, **res})
+
+
 @app.route("/api/webhook/test")
 def api_webhook_test():
     import webhook

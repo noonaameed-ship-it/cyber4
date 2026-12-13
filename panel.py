@@ -239,6 +239,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
       <button class=tbtn id=sndBtn onclick="toggleSnd()" title="Sonido de alerta ante críticos"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" /></svg></button>
       <button class=tbtn onclick="window.open('/informe?print=1','_blank')" title="Exportar informe a PDF"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4v-6h16v6h-2M8 14h8v7H8z" /></svg></button>
       <button class=tbtn onclick="location.href='/descargar/informe'" title="Descargar informe (HTML)"><svg viewBox="0 0 24 24"><path d="M12 3v12M8 11l4 4 4-4M4 19h16" /></svg></button>
+      <button class=tbtn id=simBtn onclick="simularAtaque()" title="Simular oleada de ataque (demo en vivo)"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg></button>
       <button class=tbtn id=presoBtn onclick="togglePreso()" title="Modo presentación (rota vistas solo)"><svg viewBox="0 0 24 24"><rect x=3 y=4 width=18 height=12 rx=1.5 /><path d="M8 20h8M12 16v4" /></svg></button>
       <button class=tbtn onclick="toggleFs()" title="Pantalla completa (war-room)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg></button>
       <button class=tbtn id=palBtn onclick="cyclePal()" title="Cambiar paleta"><svg viewBox="0 0 24 24"><circle cx=12 cy=12 r=9 /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke=none /></svg></button>
@@ -277,6 +278,11 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
     <section class=sec id=s_triaje>
       <div class=bento>
         <div class="card col12 sitrep"><h3>Resumen de situación · generado por IA <span class=tag id=sitBadge style=margin-left:8px>analizando…</span></h3><div id=sitRep style="font-size:14.5px;line-height:1.7;color:var(--ink2)"></div></div>
+        <div class="card col12"><h3>Investigación de IP · dossier de pivote</h3>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:4px">
+            <input id=invIp placeholder="Escribe o pega una IP (ej. 45.141.84.12)" onkeydown="if(event.key==='Enter')investigarIP()" style="flex:1;min-width:260px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:9px 12px;color:var(--ink);font-family:ui-monospace,monospace;font-size:13px">
+            <button onclick="investigarIP()" style="background:var(--acc);color:#04121a;border:0;border-radius:9px;padding:9px 18px;font-weight:700;font-size:13px;cursor:pointer">Investigar</button></div>
+          <div id=invOut style="margin-top:6px"><span style="color:var(--mut);font-size:13px">Introduce una IP para ver reputación, geolocalización, incidentes asociados, kill-chain y apariciones en el histórico.</span></div></div>
         <div class="card col12"><h3>Cola de triaje · incidentes priorizados por riesgo <span style="float:right;font-size:11px;color:var(--mut);text-transform:none;letter-spacing:0">Score = severidad · volumen · confianza IA · criticidad MITRE · reputación</span></h3><div id=triageList style="display:flex;flex-direction:column;gap:11px"></div></div>
         <div class="card col12"><h3>Correlación de casos · misma IP en varias fuentes o en el tiempo <span style="float:right;font-size:11px;color:var(--mut);text-transform:none;letter-spacing:0">cruza tráfico web + IPsec + historial</span></h3><div id=corrList style="display:flex;flex-direction:column;gap:10px"></div></div>
       </div>
@@ -287,8 +293,14 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
         <div class="card col3 kpi" style="--kc:var(--grn)"><div class=n id=kMit style=color:var(--grn)>0%</div><div class=l>Tasa de mitigación</div><div class=foot><span class=mono style=color:var(--mut);font-size:11px id=kMitD>0 bloqueadas</span></div></div>
         <div class="card col3 kpi" style="--kc:var(--amb)"><div class=n id=kRie style=color:var(--amb)>0</div><div class=l>Riesgo medio</div><div class=foot><span class=mono style=color:var(--mut);font-size:11px>score promedio /100</span></div></div>
         <div class="card col3 kpi" style="--kc:var(--blue)"><div class=n id=kPais style=color:var(--blue)>0</div><div class=l>Países de origen</div><div class=foot><span class=mono style=color:var(--mut);font-size:11px id=kPaisD>—</span></div></div>
-        <div class="card col12"><h3>Panorama de la campaña <span class=tag id=campBadge style=margin-left:8px>—</span></h3><div id=campRep style="font-size:14px;line-height:1.7;color:var(--ink2)"></div></div>
+        <div class="card col12"><h3>Panorama de la campaña <span class=tag id=campBadge style=margin-left:8px>—</span><button onclick="informeCampana()" style="float:right;background:var(--panel2);color:var(--acc);border:1px solid var(--line2);border-radius:8px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;text-transform:none;letter-spacing:0;display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" width=13 height=13 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><path d="M6 9V3h12v6M6 18H4v-6h16v6h-2M8 14h8v7H8z" /></svg>Informe de campaña (PDF)</button></h3><div id=campRep style="font-size:14px;line-height:1.7;color:var(--ink2)"></div></div>
         <div class="card col12"><h3>Tablero kill-chain · progreso de los atacantes por fase <span style="float:right;font-size:11px;color:var(--mut);text-transform:none;letter-spacing:0">cada IP avanza de izquierda a derecha</span></h3><div id=campBoard style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px"></div></div>
+        <div class="card col4"><h3>Tiempos de respuesta (sesión)</h3>
+          <div style="display:flex;flex-direction:column;gap:12px;margin-top:4px">
+            <div><div style="font-size:30px;font-weight:800;color:var(--acc)" id=mttd>—</div><div style="color:var(--mut);font-size:12px">MTTD · detección media desde que aparece</div></div>
+            <div><div style="font-size:30px;font-weight:800;color:var(--grn)" id=mttr>—</div><div style="color:var(--mut);font-size:12px">MTTR · tiempo medio hasta el bloqueo</div></div>
+          </div></div>
+        <div class="card col8"><h3>Línea de tiempo de la campaña</h3><div class="ch sm" id=campTime></div></div>
       </div>
     </section>
     <section class=sec id=s_vpn><iframe id=vpnFrame src="about:blank"></iframe></section>
@@ -343,6 +355,7 @@ body.alert::before{content:"";position:fixed;inset:0;pointer-events:none;z-index
 <script>
 let D=null,C={},mapReady=false,vpnLoaded=false,cur='resumen';
 let prev={proc:0,atk:0,inc:0,crit:0},epsN=[],epsA=[],hist={pet:[],atk:[],inc:[]},lastKeys=new Set();
+let ipFirst={},ipBlock={},corrTick=0;
 const TITLES={resumen:'Resumen',mapa:'Mapa de amenazas',web:'Tráfico web',triaje:'Triaje IA',campana:'Campaña',vpn:'VPN / IPsec',pipe:'Cómo funciona',consola:'Consola en vivo',mitre:'MITRE ATT&CK',historial:'Historial',config:'Configuración'};
 const SEV={'Crítica':'#ff5d6e','Alta':'#ffb340','Media':'#5b9bff','Baja':'#7c8798'};
 const FLAG={'Rusia':'🇷🇺','Ucrania':'🇺🇦','Alemania':'🇩🇪','Países Bajos':'🇳🇱','India':'🇮🇳','Brasil':'🇧🇷','Rumanía':'🇷🇴','Vietnam':'🇻🇳','Estados Unidos':'🇺🇸','China':'🇨🇳','Reino Unido':'🇬🇧','Francia':'🇫🇷','Nigeria':'🇳🇬','Corea del Sur':'🇰🇷','Irán':'🇮🇷','Turquía':'🇹🇷','México':'🇲🇽','Indonesia':'🇮🇩','Canadá':'🇨🇦','Sudáfrica':'🇿🇦','Perú':'🇵🇪'};
@@ -427,6 +440,10 @@ function render(){if(!D)return;const w=D.web,s=w.stats;
     ce('kTasa').textContent=(s.procesados?Math.round(100*s.ataques/s.procesados):0)+'% tasa';
     spark(ce('spPet'),hist.pet,CV('--blue'));spark(ce('spAtk'),hist.atk,CV('--amb'));spark(ce('spInc'),hist.inc,CV('--acc'));
     gauge('cGauge',s.health);epsChart();dona('cTipos',w.por_tipo);paisChart();srvBox(w.activos);incTable(w.incidentes);triaje(w.incidentes);}
+  // tracking de tiempos (MTTD/MTTR de la sesión)
+  {const nowT=Date.now();(w.incidentes||[]).forEach(i=>{if(!ipFirst[i.ip])ipFirst[i.ip]=nowT;});
+   (w.bloqueadas||[]).forEach(ip=>{if(!ipBlock[ip])ipBlock[ip]=nowT;});}
+  if(cur==='triaje'||cur==='campana')triaje(w.incidentes);
   if(cur==='mapa')updateMapa();
   if(cur==='web'){topo(w);incList(w.incidentes,'incWeb');actBox(w.activos);}
   if(cur==='consola')consola(w.feed);
@@ -558,8 +575,33 @@ function corrPinta(inc){const box=ce('corrList');if(!box)return;
       <div style="flex:1;display:flex;flex-wrap:wrap;gap:6px;align-items:center">${fb} ${tb}</div>
       <div style="text-align:right;min-width:120px">${multi?`<span class=pill style="background:#ff5d6e22;color:#ff5d6e;font-size:10px">multi-fuente</span>`:''} ${persist?`<span class=pill style="background:#ffb34022;color:#ffb340;font-size:10px">reincidente ×${c.apar}</span>`:''}</div>
     </div>`;}).join(''):'<span style="color:var(--mut);font-size:13px">Sin correlaciones aún. Guarda snapshots o analiza IPsec para cruzar una misma IP entre fuentes y en el tiempo.</span>';}
-function correlacion(inc){if(corrHist){corrPinta(inc);}
-  fetch('/api/historial').then(r=>r.json()).then(d=>{corrHist=(d.items||[]);corrPinta(inc);}).catch(()=>{corrHist=corrHist||[];corrPinta(inc);});}
+function correlacion(inc){if(corrHist!==null)corrPinta(inc);
+  if(corrHist===null||(corrTick++%8===0))
+    fetch('/api/historial').then(r=>r.json()).then(d=>{corrHist=(d.items||[]);corrPinta(inc);}).catch(()=>{corrHist=corrHist||[];corrPinta(inc);});}
+/* ===== Informe de campaña imprimible (PDF vía window.print) ===== */
+function informeCampana(){if(!D)return;const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);
+  const inc=D.web.incidentes||[];const s=D.web.stats||{};
+  const ranked=inc.map(i=>({i,r:riesgo(i,ipP[i.ip])})).sort((a,b)=>b.r.score-a.r.score);
+  const rep=sitReport(inc,ipP);
+  const mi=D.web.mitre||[],obs=mi.filter(m=>m.observado).length,cob=mi.length?Math.round(obs/mi.length*100):0;
+  const bloq=(D.web.bloqueadas||[]).length;
+  const filas=ranked.map(({i,r})=>`<tr><td style="font-weight:700;color:${r.banda[1]}">${r.score}</td><td>${r.banda[0]}</td><td>${esc(i.ip)}</td><td>${esc(ipP[i.ip]||'—')}</td><td>${esc(i.sev)}</td><td>${esc((i.tipos||[]).join(', '))}</td><td>${esc(i.mitre)}</td><td>${i.ev}</td><td>${esc(reputacion(i.ip,ipP[i.ip]).etq[0])}</td></tr>`).join('');
+  const fases=KC_PHASES.map(p=>{const c=inc.filter(i=>killchain(i).some(s=>s.p.id===p.id)).length;return `<span style="display:inline-block;border:1px solid #ccc;border-radius:6px;padding:4px 10px;margin:3px">${esc(p.nom)}: <b>${c}</b></span>`;}).join('');
+  const now=new Date().toLocaleString('es-PE');
+  const html=`<!doctype html><html><head><meta charset=utf-8><title>Informe de campaña · Cyber4 SOC</title>
+   <style>body{font-family:Segoe UI,Arial,sans-serif;color:#1a2233;margin:38px;font-size:13px}h1{font-size:22px;margin:0 0 2px}h2{font-size:15px;border-bottom:2px solid #4fd9ff;padding-bottom:4px;margin-top:24px}
+   .sub{color:#667;margin-bottom:16px}.kpis{display:flex;gap:10px;margin:14px 0}.k{flex:1;border:1px solid #dde;border-radius:10px;padding:12px;text-align:center}.k b{font-size:26px;display:block;color:#0a7}
+   table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #dde;padding:6px 8px;text-align:left;font-size:12px}th{background:#f2f6fa}
+   .box{background:#f7fafd;border:1px solid #e2e8f0;border-left:4px solid #4fd9ff;border-radius:8px;padding:12px 14px;line-height:1.6}@media print{body{margin:14mm}}</style></head>
+   <body><h1>Informe de campaña — Cyber4 SOC</h1><div class=sub>Generado ${now} · plataforma 100% local</div>
+   <div class=kpis><div class=k><b>${inc.length}</b>Incidentes</div><div class=k><b>${s.criticos||0}</b>Críticos</div><div class=k><b>${cob}%</b>Cobertura MITRE</div><div class=k><b>${bloq}</b>IPs bloqueadas</div></div>
+   <h2>Resumen de situación</h2><div class=box>${rep.txt.replace(/<[^>]+>/g,m=>/<\/?b|<\/?span|mono/.test(m)?m:'')}</div>
+   <h2>Progreso por fase (kill-chain)</h2><div>${fases}</div>
+   <h2>Incidentes priorizados por riesgo</h2><table><tr><th>Score</th><th>Banda</th><th>IP</th><th>País</th><th>Sev</th><th>Tipos</th><th>MITRE</th><th>Ev</th><th>Reputación</th></tr>${filas||'<tr><td colspan=9>Sin incidentes</td></tr>'}</table>
+   <p style="margin-top:22px;color:#889;font-size:11px">Cyber4 — detección OWASP + IA · correlación · MITRE ATT&CK · reputación local. Documento para fines académicos/operativos.</p>
+   </body></html>`;
+  const w=window.open('','_blank');if(!w){alert('Permite ventanas emergentes para generar el PDF.');return;}
+  w.document.write(html);w.document.close();setTimeout(()=>{w.focus();w.print();},400);}
 /* ===== Panorama de campaña + tablero kill-chain global ===== */
 function campana(inc){const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);
   // KPIs SOC
@@ -591,7 +633,50 @@ function campana(inc){const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);
         `El avance más profundo alcanzado es <b style=color:${faseC}>${esc(faseN)}</b>. `+
         `${cols.ejec.length||cols.impacto.length?'<b style=color:#ff5d6e>Hay atacantes ejecutando o impactando — contención prioritaria.</b>':'Los atacantes aún no logran ejecución; reforzar el perímetro frena la campaña.'}`;
       if(ce('campBadge')){const b=cols.impacto.length?['impacto activo','#ff5d6e']:cols.ejec.length?['ejecución en curso','#a78bfa']:['contenida en perímetro','#ffb340'];ce('campBadge').textContent=b[0];ce('campBadge').style.color=b[1];}}}
+  // MTTD / MTTR (sesión)
+  const now=Date.now();const detLat=[];Object.keys(ipFirst).forEach(ip=>{if(((inc||[]).some(i=>i.ip===ip)))detLat.push((now-ipFirst[ip])/1000);});
+  const resp=[];Object.keys(ipBlock).forEach(ip=>{if(ipFirst[ip])resp.push((ipBlock[ip]-ipFirst[ip])/1000);});
+  const fmt=x=>x<60?Math.round(x)+'s':Math.floor(x/60)+'m '+Math.round(x%60)+'s';
+  if(ce('mttd')){const mn=detLat.length?Math.min(...detLat):null;ce('mttd').textContent=mn===null?'—':mn<2?'inmediata':'<'+fmt(mn);}
+  if(ce('mttr'))ce('mttr').textContent=resp.length?fmt(resp.reduce((a,b)=>a+b,0)/resp.length):'—';
+  // línea de tiempo (buckets de la sesión)
+  const c=mk('campTime');if(c){const xs=hist.atk.map((_,k)=>k);
+    c.setOption({grid:{left:30,right:12,top:14,bottom:18},tooltip:Object.assign({trigger:'axis'},TT()),
+      legend:{data:['Ataques','Incidentes'],right:0,top:0,textStyle:{color:CV('--mut'),fontSize:10},icon:'roundRect',itemWidth:9,itemHeight:9},
+      xAxis:{type:'category',data:xs,show:false,boundaryGap:false},yAxis:{type:'value',splitLine:{lineStyle:{color:CV('--line')}},axisLabel:{color:CV('--mut'),fontSize:9}},
+      series:[{name:'Ataques',type:'line',smooth:.4,symbol:'none',areaStyle:{color:'rgba(255,93,110,.18)'},lineStyle:{width:1.6,color:CV('--red')},data:hist.atk},
+       {name:'Incidentes',type:'line',smooth:.4,symbol:'none',lineStyle:{width:1.6,color:CV('--acc')},data:hist.inc}]});}
 }
+/* ===== Investigación de IP: dossier de pivote ===== */
+function investigarIP(ip){ip=(ip&&typeof ip==='string'?ip:(ce('invIp')&&ce('invIp').value||'')).trim();
+  const out=ce('invOut');if(!out)return;
+  if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)){out.innerHTML='<span style="color:var(--amb);font-size:13px">Introduce una IP válida (ej. 45.141.84.12).</span>';return;}
+  if(ce('invIp'))ce('invIp').value=ip;
+  const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);const pais=ipP[ip]||'';
+  const geo=(D.geo||[]).find(g=>g.ip===ip);
+  const incs=(D.web.incidentes||[]).filter(i=>i.ip===ip);
+  const rep=reputacion(ip,pais);
+  const hist=(corrHist||[]).filter(h=>h.ip===ip);
+  const bl=(D.web.bloqueadas||[]).includes(ip);
+  const r=incs.length?riesgo(incs[0],pais):null;
+  let h=`<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+    <div style="font-size:20px;font-weight:800" class=mono>${FLAG[pais]||''} ${esc(ip)}</div>
+    ${r?`<span class=pill style="background:${r.banda[1]}22;color:${r.banda[1]}">riesgo ${r.score}/100 · ${r.banda[0]}</span>`:''}
+    <span class=pill style="background:${rep.etq[1]}22;color:${rep.etq[1]}">reputación: ${rep.etq[0]}</span>
+    ${bl?'<span class=pill style="background:#2ddf9b22;color:#2ddf9b">bloqueada</span>':''}</div>`;
+  h+='<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px">';
+  h+=`<div style="background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px"><b style="font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px">Geolocalización</b><div style="margin-top:6px;font-size:13px">País: <b>${esc(pais||'desconocido')}</b>${geo?`<br>Coord: <span class=mono>${(+geo.lat).toFixed(2)}, ${(+geo.lon).toFixed(2)}</span><br>Eventos geo: ${geo.eventos||'—'}`:''}</div></div>`;
+  h+=`<div style="background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px"><b style="font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px">Threat-intel</b><div style="margin-top:6px;font-size:13px">Nivel: <b style="color:${rep.etq[1]}">${rep.etq[0]}</b>${rep.listas.length?'<ul style="margin:6px 0 0 16px;padding:0">'+rep.listas.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<br><span style=color:var(--mut)>sin reportes en las listas locales</span>'}</div></div>`;
+  h+='</div>';
+  if(incs.length){const i=incs[0];h+=`<div style="margin-top:12px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px">
+    <b style="font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px">Incidente activo</b>
+    <div style="margin-top:6px;font-size:13px">${esc(i.sev)} · ${i.ev} eventos · ${esc((i.tipos||[]).join(', '))} · MITRE ${esc(i.mitre)} · servidor ${esc(i.servidor||'—')}</div>
+    ${kcHTML(i).replace('<h4>','<h4 style="margin-top:12px">')}
+    <div style="margin-top:10px"><button onclick="openInc(${D.web.incidentes.indexOf(i)})" style="background:var(--acc);color:#04121a;border:0;border-radius:8px;padding:7px 14px;font-weight:700;font-size:12.5px;cursor:pointer">Abrir caso completo</button>
+    <button onclick="blockInc('${ip}')" style="background:var(--red);color:#fff;border:0;border-radius:8px;padding:7px 14px;font-weight:700;font-size:12.5px;cursor:pointer;margin-left:8px">Bloquear IP</button></div></div>`;}
+  else h+='<div style="margin-top:12px;color:var(--mut);font-size:13px">No hay incidente activo para esta IP en este momento.</div>';
+  h+=`<div style="margin-top:12px;font-size:12.5px;color:var(--ink2)"><b>Apariciones en el histórico:</b> ${hist.length} ${hist.length?'· fuentes: '+[...new Set(hist.map(x=>x.fuente||'web'))].map(esc).join(', '):''}</div>`;
+  out.innerHTML=h;}
 function triaje(inc){const ipP={};(D.geo||[]).forEach(g=>ipP[g.ip]=g.pais);correlacion(inc);campana(inc);
   const rep=sitReport(inc||[],ipP);
   if(ce('sitRep'))ce('sitRep').innerHTML=rep.txt;
@@ -673,6 +758,9 @@ function applyTheme(t){const light=t==='light';document.documentElement.setAttri
   Object.values(C).forEach(c=>{try{c.dispose()}catch(e){}});C={};mapReady=false;render();if(cur==='mapa')setTimeout(initMapa,20);}
 function toggleTheme(){applyTheme(document.documentElement.getAttribute('data-theme')==='light'?'dark':'light');}
 function toggleFs(){try{if(document.fullscreenElement){document.exitFullscreen();}else{document.documentElement.requestFullscreen();}}catch(e){}}
+function simularAtaque(){const b=ce('simBtn');if(b){b.classList.add('on');setTimeout(()=>b.classList.remove('on'),900);}
+  fetch('/api/simular?intensidad=3').then(r=>r.json()).then(d=>{if(sndOn)alarma();setTimeout(tick,300);
+    const t=ce('tickerIn');/* refresco inmediato */}).catch(()=>{});}
 function mitreMap(){const m={};(D.web.mitre||[]).forEach(x=>m[x.tecnica]=[x.nombre,x.desc]);return m;}
 /* ===== Kill-chain: reconstruye la secuencia del ataque sobre fases MITRE ===== */
 const KC_PHASES=[

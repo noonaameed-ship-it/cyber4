@@ -115,6 +115,30 @@ class MotorVivo:
                 self.eventos = self.eventos[-self.maxlen:]
         return n
 
+    def simular(self, escenario=None, intensidad=1):
+        """Inyecta una oleada sintética de ataque (para demostración en vivo).
+
+        Devuelve el escenario usado, la IP y cuántos eventos se añadieron.
+        """
+        try:
+            intensidad = max(1, min(6, int(intensidad)))
+        except Exception:
+            intensidad = 1
+        if escenario not in ATAQUES:
+            escenario = random.choice(list(ATAQUES))
+        ip, rutas, ua, codigos = ATAQUES[escenario]
+        metodo = "POST" if escenario == "fuerza_bruta" else "GET"
+        srv = ATK_SERVER.get(escenario, random.choice(SERVIDORES))
+        nuevos = []
+        for _ in range(12 * intensidad):
+            nuevos.append(self._linea(ip, metodo, random.choice(rutas),
+                          random.choice(codigos), ua, servidor=srv))
+        with self.lock:
+            self.eventos.extend(nuevos)
+            if len(self.eventos) > self.maxlen:
+                self.eventos = self.eventos[-self.maxlen:]
+        return {"escenario": escenario, "ip": ip, "eventos": len(nuevos), "servidor": srv}
+
     def snapshot(self):
         with self.lock:
             df = pd.DataFrame(list(self.eventos))
