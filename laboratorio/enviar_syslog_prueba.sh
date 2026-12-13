@@ -3,7 +3,8 @@
 # verificar el pipeline de punta a punta sin tocar los equipos todavía.
 # Uso:  bash enviar_syslog_prueba.sh [IP_DE_CYBER4] [PUERTO]   (def: 127.0.0.1 5514)
 IP="${1:-127.0.0.1}"; PORT="${2:-5514}"
-send(){ printf '%s\n' "$1" | nc -u -w0 "$IP" "$PORT"; }
+# /dev/udp (nativo de bash) es más fiable que nc en macOS; nc como respaldo
+send(){ (printf '%s\n' "$1" >"/dev/udp/$IP/$PORT") 2>/dev/null || printf '%s\n' "$1" | nc -u -w0 "$IP" "$PORT" 2>/dev/null; }
 echo "Enviando syslog multivendor a $IP:$PORT ..."
 # FortiGate (IPsec)
 for i in $(seq 1 6); do
