@@ -126,7 +126,19 @@ def _estado(stats):
 
 def _respuesta(fuente, contexto, stats, incidentes, eventos, lineas=None):
     estado, color = _estado(stats)
-    peers = _parse_peers((contexto or {}).get("peers_activos", []))
+    contexto = contexto or {}
+    tuneles = contexto.get("tuneles")
+    if tuneles is not None:
+        # modo FortiGate por API: los "peers activos" son los túneles que están arriba
+        peers = [{"remote": t.get("peer") or t.get("nombre") or "—",
+                  "nombre": t.get("nombre") or "", "state": "established",
+                  "uptime": "—", "side": "",
+                  "rx": t.get("rx", ""), "tx": t.get("tx", "")}
+                 for t in tuneles if t.get("arriba")]
+        n_tuneles = len(tuneles)
+    else:
+        peers = _parse_peers(contexto.get("peers_activos", []))
+        n_tuneles = None
     proc = max(1, stats.get("procesados", 0))
     log = [l for l in (lineas or []) if l and l.strip()][-500:]
     return {
@@ -134,8 +146,8 @@ def _respuesta(fuente, contexto, stats, incidentes, eventos, lineas=None):
         "estado": estado, "estado_color": color,
         "salud": _salud(incidentes),
         "tasa": round(100 * stats.get("eventos_ataque", 0) / proc, 1),
-        "contexto": {"identidad": (contexto or {}).get("identidad", ""),
-                     "n_peers": len(peers)},
+        "contexto": {"identidad": contexto.get("identidad", ""),
+                     "n_peers": len(peers), "n_tuneles": n_tuneles},
         "peers": peers,
         "stats": stats,
         "agg": _agregados(eventos, incidentes),
@@ -631,7 +643,7 @@ function pintar(d){
       <div class=topline>
         <h2 style="margin:0">Resultado</h2>
         <span class=estado style="background:${d.estado_color}">${esc(d.estado)}</span>
-        <span class=msg>Router <b style="color:#e9eff8">${esc(ctx.identidad||'—')}</b> · ${ctx.n_peers||0} túneles activos</span>
+        <span class=msg>Router <b style="color:#e9eff8">${esc(ctx.identidad||'—')}</b> · ${ctx.n_tuneles!=null?(ctx.n_peers||0)+' de '+ctx.n_tuneles+' túneles arriba':(ctx.n_peers||0)+' túneles activos'}</span>
         <span style="margin-left:auto">${reglas}</span>
       </div>
       <div class=kpis>
@@ -678,11 +690,16 @@ function cmdCopy(){const t=document.getElementById('cmdPre').textContent;navigat
 function bloquearIp(ip,btn){fetch('/api/bloquear?ip='+encodeURIComponent(ip)).then(r=>r.json()).then(d=>{if(btn){btn.innerHTML="<svg viewBox='0 0 24 24' width=13 height=13 fill=none stroke=currentColor stroke-width=2.4 stroke-linecap=round stroke-linejoin=round><path d='M20 6L9 17l-5-5' /></svg>"+ip+' bloqueada';btn.style.background='#2ddf9b';btn.style.color='#04121a';}});}
 function buildTunnel(d){
   const ctx=d.contexto||{};
-  const peer=(d.peers&&d.peers[0]&&d.peers[0].remote)||'Oficina / peer';
-  const router=ctx.identidad||'Mi Mikrotik';
+  const p0=(d.peers&&d.peers[0])||{};
+  const peer=p0.remote||'Oficina / peer';
+  const peerNom=(p0.nombre&&p0.nombre.trim())||'Oficina';
+  const router=ctx.identidad||'Mi router';
+  const AC='#4fd9ff', EN='#2ddf9b', BL='#5b9bff', RD='#ff5d6e';
+  const hint=(d.peers&&d.peers.length)
+    ? `Tus datos salen en claro de la LAN, <b>${esc(router)}</b> los <b style="color:${EN}">cifra (ESP)</b> y viajan por el túnel <b style="color:${EN}">${esc(peerNom)}</b> hasta el otro extremo (${esc(peer)}). Los intentos de intrusión chocan con el firewall y no entran al túnel.`
+    : `Tus datos salen en claro de la LAN, el router los <b style="color:${EN}">cifra (ESP)</b> y viajan por un túnel seguro hasta el otro extremo. Los intentos de intrusión chocan con el firewall y no entran al túnel.`;
   const atks=(d.incidentes||[]).slice(0,3);
   const ax=[430,515,600];
-  const AC='#4fd9ff', EN='#2ddf9b', BL='#5b9bff', RD='#ff5d6e';
   const pkM=(id,c,n,dur,rev)=>{let o='';for(let k=0;k<n;k++){const kp=rev?'keyPoints="1;0" keyTimes="0;1" calcMode="linear"':'';o+=`<circle r=4 fill="${c}" filter="url(#g2)"><animateMotion dur="${dur}s" begin="${(k*dur/n).toFixed(2)}s" repeatCount="indefinite" ${kp}><mpath xlink:href="#${id}" href="#${id}" /></animateMotion></circle>`;}return o;};
   const pkP=(path,c,n,dur)=>{let o='';for(let k=0;k<n;k++)o+=`<circle r=3.4 fill="${c}" filter="url(#g2)"><animateMotion dur="${dur}s" begin="${(k*dur/n).toFixed(2)}s" repeatCount="indefinite" path="${path}" /></circle>`;return o;};
   let attackers='';
@@ -694,7 +711,7 @@ function buildTunnel(d){
   const drop=atks.length?`<g><circle cx="300" cy="150" r="13" fill="#ff5d6e22" stroke="${RD}" stroke-width="1.5" /><path d="M296 146l8 8M304 146l-8 8" stroke="${RD}" stroke-width="2" stroke-linecap="round" /><text x="300" y="120" fill="#ff93a0" font-size="10" text-anchor="middle">DROP</text></g>`:'';
   return `<div class=card>
    <h2>Viaje de los paquetes IPsec</h2>
-   <p class=hint>Tus datos salen en claro de la LAN, el Mikrotik los <b style="color:${EN}">cifra (ESP)</b> y viajan por un túnel seguro hasta la oficina. Los intentos de intrusión chocan con el firewall y no entran al túnel.</p>
+   <p class=hint>${hint}</p>
    <div class=tunnel-wrap>
    <svg viewBox="0 0 1000 320" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" style="width:100%;height:auto">
      <defs>
@@ -710,7 +727,7 @@ function buildTunnel(d){
      ${drop}
      <text x="500" y="150" fill="#44546f" font-size="12" text-anchor="middle">internet</text>
      <ellipse cx="500" cy="150" rx="150" ry="8" fill=none stroke="#17202e" stroke-dasharray="3 7" />
-     <g><rect x="708" y="122" width="62" height="56" rx="10" fill="var(--card2)" stroke="url(#tg)" stroke-width="1.7" /><g transform="translate(723 134) scale(1.35)" stroke="#2ddf9b" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="1.5" /><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-3h4v3" /></g><text x="739" y="200" fill="#c7d4e6" font-size="10.5" text-anchor="middle">Oficina</text></g>
+     <g><rect x="708" y="122" width="62" height="56" rx="10" fill="var(--card2)" stroke="url(#tg)" stroke-width="1.7" /><g transform="translate(723 134) scale(1.35)" stroke="#2ddf9b" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="1.5" /><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-3h4v3" /></g><text x="739" y="200" fill="#c7d4e6" font-size="10.5" text-anchor="middle">${esc(peerNom)}</text></g>
      <path id="l2" d="M770 150 H912" stroke="var(--line)" stroke-width="1.6" opacity=".5" />
      <g><rect x="912" y="128" width="54" height="44" rx="9" fill="var(--card2)" stroke="var(--line)" /><text x="939" y="155" fill="#9fb3cf" font-size="11" text-anchor="middle">LAN</text><text x="939" y="190" fill="var(--mut)" font-size="10" text-anchor="middle">${esc(peer)}</text></g>
      ${pkP('M88 150 H230', BL, 3, 2.0)}
