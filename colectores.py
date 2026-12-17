@@ -216,9 +216,11 @@ def fortigate_monitor(host, token, puerto=443):
     ctx.verify_mode = ssl.CERT_NONE
 
     def get(path):
-        req = urllib.request.Request(base + path,
-                                     headers={"Authorization": "Bearer " + token,
-                                              "User-Agent": "Cyber4-SOC"})
+        # FortiOS: el token va como ?access_token= (más compatible que el header)
+        sep = "&" if "?" in path else "?"
+        url = base + path + sep + "access_token=" + token
+        req = urllib.request.Request(url, headers={"Authorization": "Bearer " + token,
+                                                   "User-Agent": "Cyber4-SOC"})
         with urllib.request.urlopen(req, timeout=10, context=ctx) as r:
             return json.loads(r.read().decode("utf-8", "ignore"))
 
