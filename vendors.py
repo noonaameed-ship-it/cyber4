@@ -83,11 +83,18 @@ def _fortigate(linea):
             cat = "negociacion_fallida"
         elif status in ("failure", "error") or re.search(r"fail|error", low):
             cat = "negociacion_fallida"
-    # intentos de login (admin / SSL-VPN) por fuerza bruta
-    if cat == "informativo" and accion in ("login", "auth") and \
-            re.search(r"fail|denied|incorrect", status + low):
-        cat = "auth_fallida"
-        puerto = puerto or "22"
+    # intentos de login (admin / SSL-VPN) por fuerza bruta.
+    # Capturamos el fallo por acción, por estado o por el propio logdesc,
+    # sin marcar los login NORMALes ("Authentication logon", status=logon/success).
+    if cat == "informativo":
+        exito = re.search(r"logon|success|logout", status)
+        fallo = re.search(r"fail|denied|incorrect|invalid|lock", status + low)
+        pinta_login = (accion in ("login", "auth") or
+                       re.search(r"login fail|admin login|authentication fail|"
+                                 r"ssl.?vpn login|login failed|failed to log", low))
+        if pinta_login and fallo and not exito:
+            cat = "auth_fallida"
+            puerto = puerto or "22"
     if cat == "informativo":
         return None
     return _ev(hora, ip, puerto, cat, msg or linea.strip(), "fortigate")
