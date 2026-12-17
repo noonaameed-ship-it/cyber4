@@ -433,6 +433,21 @@ esxcli system syslog reload</pre>
       <button id=btnApi onclick="apiEstado()" style='display:inline-flex;align-items:center;gap:7px'><svg viewBox='0 0 24 24' width=14 height=14 fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d='M8 3H5v18h3M16 3h3v18h-3M9 12h6' /></svg>Traer estado por API</button>
       <span id=msgApi class=msg></span></div>
     <p class=hint style="margin-top:10px">Para bloquear por API, abre un incidente en los resultados y usa <b>Bloquear por API</b>.</p>
+    <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+    <h2>FortiGate por API · monitoreo remoto</h2>
+    <p class=hint>Cuando alcanzas tu FortiGate (p. ej. por VPN) pero él no te alcanza a ti, <b>Cyber4 le hace pull</b>:
+      trae el estado de los túneles IPsec y los eventos VPN, y los analiza. Crea un token en el FGT:
+      <b>System → Administrators → Create New → REST API Admin</b> (perfil de solo lectura basta).</p>
+    <div class=grid2>
+      <div><label>Host / IP del FortiGate</label><input id=fgtHost placeholder="192.168.15.1"></div>
+      <div><label>Puerto (HTTPS)</label><input id=fgtPort value="443" style="max-width:120px"></div>
+      <div style="grid-column:1/-1"><label>API token (REST API Admin)</label><input id=fgtToken type=password placeholder="token del FortiGate" autocomplete=off></div>
+    </div>
+    <div class=row style="margin-top:4px">
+      <button id=btnFgt onclick="fgtMonitor()" style='display:inline-flex;align-items:center;gap:7px'><svg viewBox='0 0 24 24' width=14 height=14 fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d='M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z' /></svg>Monitorear FortiGate</button>
+      <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut)"><input type=checkbox id=fgtAuto style="width:auto"> auto-refresco (10s)</label>
+      <span id=msgFgt class=msg></span></div>
+    <div id=fgtTuneles style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap"></div>
   </div>
 
   <div id=resultado></div>
@@ -464,6 +479,7 @@ function modo(m){
   for(const k in pans)q('#'+pans[k]).classList.toggle('hide',k!==m);
   q('#resultado').innerHTML=''; disposeCharts();
   if(m!=='syslog'&&sysTimer){clearInterval(sysTimer);sysTimer=null;}
+  if(m!=='api'&&fgtTimer){clearInterval(fgtTimer);fgtTimer=null;}
 }
 /* ---- Syslog push ---- */
 function sysDot(on){const d=q('#sysDot'),e=q('#sysEstado'),b=q('#btnSysOn');
@@ -505,6 +521,24 @@ async function apiEstado(){const host=q('#apiHost').value.trim(),usuario=q('#api
     else{setMsg('#msgApi','OK · '+(d.n_peers_api||0)+' peers activos · '+esc(d.contexto.identidad||''));pintar(d);}
   }catch(e){setMsg('#msgApi','Error de red: '+e,true);}
   q('#btnApi').disabled=false;}
+let fgtTimer=null;
+async function fgtMonitor(){const host=q('#fgtHost').value.trim(),token=q('#fgtToken').value;
+  if(!host||!token){setMsg('#msgFgt','Faltan host y token.',true);return;}
+  q('#btnFgt').disabled=true;setMsg('#msgFgt','<span class=spin></span>Conectando al FortiGate…');
+  try{const r=await fetch('/api/ipsec/fortigate/monitor',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({host,token,puerto:q('#fgtPort').value||443})});
+    const d=await r.json();
+    if(!d.ok){setMsg('#msgFgt','Error: '+esc(d.error||''),true);}
+    else{const tun=d.tuneles||[];const arriba=tun.filter(t=>t.arriba).length;
+      setMsg('#msgFgt','OK · '+tun.length+' túnel(es), '+arriba+' arriba'+(d.tuneles_error?' · (sin estado de túneles: '+esc(d.tuneles_error)+')':''));
+      const tb=q('#fgtTuneles');
+      tb.innerHTML=tun.map(t=>`<span style="background:${t.arriba?'rgba(45,223,155,.14)':'rgba(255,93,110,.14)'};color:${t.arriba?'#2ddf9b':'#ff5d6e'};border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:700">${esc(t.nombre)} ${t.arriba?'▲ arriba':'▼ abajo'}${t.peer?' · '+esc(t.peer):''}</span>`).join('');
+      pintar(d);}
+  }catch(e){setMsg('#msgFgt','Error de red: '+e,true);}
+  q('#btnFgt').disabled=false;
+  const on=q('#fgtAuto')&&q('#fgtAuto').checked;
+  if(on&&!fgtTimer)fgtTimer=setInterval(fgtMonitor,10000);
+  if(!on&&fgtTimer){clearInterval(fgtTimer);fgtTimer=null;}}
 function bloquearApi(ip,btn){const host=q('#apiHost').value.trim(),usuario=q('#apiUser').value.trim();
   if(!host||!usuario){alert('Primero carga el estado en la pestaña API (host/usuario/clave).');return;}
   if(btn){btn.disabled=true;btn.textContent='Bloqueando…';}

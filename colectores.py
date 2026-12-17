@@ -203,6 +203,63 @@ def api_estado(host, usuario, password, puerto=443, tls=True):
     return {"identidad": nombre or host, "peers": peers or [], "lineas": lineas}
 
 
+def fortigate_monitor(host, token, puerto=443):
+    """Pull por API al FortiGate (FortiOS REST v2): estado de túneles IPsec +
+    eventos VPN. Útil cuando alcanzas el FGT (p. ej. por VPN) y él no te alcanza
+    a ti. Requiere un token de API REST creado en el FortiGate.
+
+    Devuelve (lineas, contexto) listo para el motor multivendor.
+    """
+    base = f"https://{host}:{puerto}/api/v2"
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+
+    def get(path):
+        req = urllib.request.Request(base + path,
+                                     headers={"Authorization": "Bearer " + token,
+                                              "User-Agent": "Cyber4-SOC"})
+        with urllib.request.urlopen(req, timeout=10, context=ctx) as r:
+            return json.loads(r.read().decode("utf-8", "ignore"))
+
+    # 1) estado de túneles IPsec (fiable en todas las versiones)
+    tuneles = []
+    try:
+        d = get("/monitor/vpn/ipsec")
+        for t in d.get("results", []):
+            p1 = (t.get("proxyid") or [{}])[0]
+            up = str(p1.get("status", t.get("status", ""))).lower() in ("up", "1", "true")
+            tuneles.append({"nombre": t.get("name", "?"), "peer": t.get("rgwy", ""),
+                            "arriba": up,
+                            "rx": t.get("incoming_bytes", 0),
+                            "tx": t.get("outgoing_bytes", 0)})
+    except Exception as e:  # noqa: BLE001
+        tuneles_err = str(e)[:140]
+    else:
+        tuneles_err = None
+
+    # 2) eventos VPN desde el log (best-effort; distintas fuentes según el equipo)
+    lineas = []
+    for fuente in ("memory", "disk", "fortianalyzer"):
+        try:
+            d = get(f"/log/{fuente}/event/vpn?rows=200")
+            for row in d.get("results", []):
+                kv = " ".join(f'{k}="{v}"' for k, v in row.items()
+                              if k in ("date", "time", "logid", "type", "subtype",
+                                       "level", "action", "status", "remip", "srcip",
+                                       "logdesc", "msg", "user"))
+                if kv:
+                    lineas.append(kv)
+            if lineas:
+                break
+        except Exception:
+            continue
+
+    ident = f"FortiGate {host}"
+    return lineas, {"identidad": ident, "peers_activos": [], "tuneles": tuneles,
+                    "tuneles_error": tuneles_err}
+
+
 def api_bloquear(host, usuario, password, ip, lista="cyber4-bloqueo",
                  puerto=443, tls=True, comentario="bloqueado por Cyber4 SOC"):
     """Respuesta real: añade la IP a una address-list del firewall por API."""

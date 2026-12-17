@@ -270,6 +270,25 @@ def api_ros_estado():
     return jsonify(resp)
 
 
+@app.route("/api/ipsec/fortigate/monitor", methods=["POST"])
+def api_fgt_monitor():
+    import colectores, ipsec_web, vendors
+    d = request.get_json(force=True, silent=True) or {}
+    try:
+        lineas, ctx = colectores.fortigate_monitor(
+            d["host"], d["token"], int(d.get("puerto", 443)))
+    except Exception as e:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(e)[:200]})
+    ev, stats, inc, _v = vendors.analizar(lineas, servidor=ctx["identidad"],
+                                          vendor="fortigate")
+    resp = ipsec_web._respuesta("FortiGate API (" + d["host"] + ")", ctx,
+                                stats, inc, ev, lineas)
+    resp["ok"] = True
+    resp["tuneles"] = ctx.get("tuneles", [])
+    resp["tuneles_error"] = ctx.get("tuneles_error")
+    return jsonify(resp)
+
+
 @app.route("/api/ipsec/api/bloquear", methods=["POST"])
 def api_ros_bloquear():
     import colectores
