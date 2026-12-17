@@ -240,19 +240,29 @@ def fortigate_monitor(host, token, puerto=443):
     else:
         tuneles_err = None
 
-    # 2) eventos VPN desde el log (best-effort; distintas fuentes según el equipo)
+    # 2) eventos desde el log (best-effort; distintas fuentes según el equipo).
+    #    Traemos VPN (túneles/IKE), system (login de admin) y user (SSL-VPN / auth):
+    #    así se ven también los intentos de fuerza bruta contra el propio FortiGate.
+    campos = ("date", "time", "logid", "type", "subtype", "level", "action",
+              "status", "result", "reason", "remip", "srcip", "dstip",
+              "logdesc", "msg", "user", "ui", "method")
     lineas = []
+    fuente_ok = None
     for fuente in ("memory", "disk", "fortianalyzer"):
         try:
-            d = get(f"/log/{fuente}/event/vpn?rows=200")
-            for row in d.get("results", []):
-                kv = " ".join(f'{k}="{v}"' for k, v in row.items()
-                              if k in ("date", "time", "logid", "type", "subtype",
-                                       "level", "action", "status", "remip", "srcip",
-                                       "logdesc", "msg", "user"))
-                if kv:
-                    lineas.append(kv)
-            if lineas:
+            tmp = []
+            for sub in ("vpn", "system", "user"):
+                try:
+                    d = get(f"/log/{fuente}/event/{sub}?rows=200")
+                except Exception:
+                    continue
+                for row in d.get("results", []):
+                    kv = " ".join(f'{k}="{v}"' for k, v in row.items() if k in campos)
+                    if kv:
+                        tmp.append(kv)
+            if tmp:
+                lineas = tmp
+                fuente_ok = fuente
                 break
         except Exception:
             continue
