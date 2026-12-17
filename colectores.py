@@ -246,30 +246,32 @@ def fortigate_monitor(host, token, puerto=443):
     campos = ("date", "time", "logid", "type", "subtype", "level", "action",
               "status", "result", "reason", "remip", "srcip", "dstip",
               "logdesc", "msg", "user", "ui", "method")
+    # Cada subtipo se busca donde EXISTA: VPN suele estar en memoria, pero el
+    # login de admin (system) y SSL-VPN (user) muchas veces están solo en disco.
+    # Por eso probamos memory→disk→fortianalyzer POR CADA subtipo, no una sola vez.
     lineas = []
-    fuente_ok = None
-    for fuente in ("memory", "disk", "fortianalyzer"):
-        try:
-            tmp = []
-            for sub in ("vpn", "system", "user"):
-                try:
-                    d = get(f"/log/{fuente}/event/{sub}?rows=200")
-                except Exception:
-                    continue
-                for row in d.get("results", []):
-                    kv = " ".join(f'{k}="{v}"' for k, v in row.items() if k in campos)
-                    if kv:
-                        tmp.append(kv)
-            if tmp:
-                lineas = tmp
-                fuente_ok = fuente
-                break
-        except Exception:
-            continue
+    fuentes_usadas = set()
+    for sub in ("vpn", "system", "user"):
+        for fuente in ("memory", "disk", "fortianalyzer"):
+            try:
+                d = get(f"/log/{fuente}/event/{sub}?rows=200")
+            except Exception:
+                continue
+            filas = d.get("results", []) or []
+            if not filas:
+                continue
+            for row in filas:
+                kv = " ".join(f'{k}="{v}"' for k, v in row.items() if k in campos)
+                if kv:
+                    lineas.append(kv)
+            fuentes_usadas.add(f"{sub}:{fuente}")
+            break  # este subtipo ya se encontró; pasa al siguiente
+    fuente_ok = ",".join(sorted(fuentes_usadas)) or None
 
     ident = f"FortiGate {host}"
     return lineas, {"identidad": ident, "peers_activos": [], "tuneles": tuneles,
-                    "tuneles_error": tuneles_err}
+                    "tuneles_error": tuneles_err, "fuentes_log": fuente_ok,
+                    "n_lineas": len(lineas)}
 
 
 def api_bloquear(host, usuario, password, ip, lista="cyber4-bloqueo",

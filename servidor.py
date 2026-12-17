@@ -286,6 +286,8 @@ def api_fgt_monitor():
     resp["ok"] = True
     resp["tuneles"] = ctx.get("tuneles", [])
     resp["tuneles_error"] = ctx.get("tuneles_error")
+    resp["fuentes_log"] = ctx.get("fuentes_log")
+    resp["n_lineas"] = ctx.get("n_lineas", 0)
     return jsonify(resp)
 
 

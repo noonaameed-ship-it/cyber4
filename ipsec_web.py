@@ -542,7 +542,7 @@ async function fgtMonitor(){const host=q('#fgtHost').value.trim(),token=q('#fgtT
     const d=await r.json();
     if(!d.ok){setMsg('#msgFgt','Error: '+esc(d.error||''),true);}
     else{const tun=d.tuneles||[];const arriba=tun.filter(t=>t.arriba).length;
-      setMsg('#msgFgt','OK · '+tun.length+' túnel(es), '+arriba+' arriba'+(d.tuneles_error?' · (sin estado de túneles: '+esc(d.tuneles_error)+')':''));
+      setMsg('#msgFgt','OK · '+tun.length+' túnel(es), '+arriba+' arriba · '+(d.n_lineas||0)+' líneas de log'+(d.fuentes_log?' ['+esc(d.fuentes_log)+']':' [sin logs de evento]')+(d.tuneles_error?' · (sin estado de túneles: '+esc(d.tuneles_error)+')':''));
       const tb=q('#fgtTuneles');
       tb.innerHTML=tun.map(t=>`<span style="background:${t.arriba?'rgba(45,223,155,.14)':'rgba(255,93,110,.14)'};color:${t.arriba?'#2ddf9b':'#ff5d6e'};border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:700">${esc(t.nombre)} ${t.arriba?'▲ arriba':'▼ abajo'}${t.peer?' · '+esc(t.peer):''}</span>`).join('');
       pintar(d);}
