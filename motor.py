@@ -142,8 +142,12 @@ def _severidad(n_eventos, tipos):
 def correlacionar(df):
     """Agrupa las peticiones de ataque por IP en un incidente con severidad,
     cronología, reglas activadas y recomendación. Devuelve lista de incidentes."""
-    atk = df[df.categoria != "normal"].copy()
     incidentes = []
+    if df is None or df.empty or "categoria" not in df.columns or "ip" not in df.columns:
+        return incidentes
+    atk = df[df.categoria != "normal"].copy()
+    if atk.empty:
+        return incidentes
     for ip, g in atk.groupby("ip"):
         tipos = sorted(set(g.categoria))
         n = len(g)

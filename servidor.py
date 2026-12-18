@@ -327,23 +327,31 @@ def api_atacar_real():
     puerto = int(d.get("puerto", 4443))
     usuario = (d.get("usuario") or "admin").strip()
 
-    def _correr():
+    def _post(url, datos):
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
-        # 1) fuerza bruta de login de admin (HTTPS)
-        url = f"https://{host}:{puerto}/logincheck"
-        for i in range(10):
-            try:
-                body = urllib.parse.urlencode(
-                    {"username": usuario, "secretkey": f"ClaveMala_{random.randint(1000,9999)}_{i}"}
-                ).encode()
-                req = urllib.request.Request(url, data=body,
-                                             headers={"User-Agent": "Cyber4-Lab"})
-                urllib.request.urlopen(req, timeout=5, context=ctx).read()
-            except Exception:
-                pass
-        # 2) escaneo de puertos (reconocimiento)
+        try:
+            req = urllib.request.Request(url, data=urllib.parse.urlencode(datos).encode(),
+                                         headers={"User-Agent": "Mozilla/5.0 Cyber4-Lab",
+                                                  "Content-Type": "application/x-www-form-urlencoded"})
+            urllib.request.urlopen(req, timeout=5, context=ctx).read()
+        except Exception:
+            pass
+
+    def _correr():
+        # 1) fuerza bruta de login de ADMIN (evento de sistema)
+        for i in range(8):
+            _post(f"https://{host}:{puerto}/logincheck",
+                  {"username": usuario, "secretkey": f"ClaveMala_{random.randint(1000,9999)}_{i}"})
+        # 2) fuerza bruta de SSL-VPN (evento de USUARIO — el que tu FGT SÍ reenvía)
+        #    probamos el puerto del admin y los puertos típicos de SSL-VPN
+        for pv in {puerto, 443, 10443}:
+            for i in range(6):
+                _post(f"https://{host}:{pv}/remote/logincheck",
+                      {"ajax": "1", "username": f"user{i}",
+                       "credential": f"MalaClave_{random.randint(1000,9999)}", "realm": ""})
+        # 3) escaneo de puertos (reconocimiento)
         for p in (22, 23, 80, 443, 4443, 500, 4500, 8080, 8443, 10443):
             try:
                 s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -355,8 +363,9 @@ def api_atacar_real():
 
     threading.Thread(target=_correr, daemon=True).start()
     return jsonify({"ok": True, "host": host, "puerto": puerto,
-                    "mensaje": "Ataque real lanzado contra tu FortiGate (fuerza bruta + escaneo). "
-                               "Si el FGT reenvía los eventos por syslog, aparecerán como alertas."})
+                    "mensaje": "Ataque real lanzado contra tu FortiGate: fuerza bruta de admin + "
+                               "fuerza bruta de SSL-VPN (evento de usuario) + escaneo de puertos. "
+                               "Los intentos de SSL-VPN deberían reenviarse por syslog y detectarse."})
 
 
 @app.route("/api/ipsec/syslog/limpiar", methods=["POST"])
