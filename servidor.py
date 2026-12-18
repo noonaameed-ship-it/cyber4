@@ -305,9 +305,58 @@ def api_demo_total():
     # 3) inyectar la campaña IPsec (llena la página VPN/IPsec)
     L, ips = _lineas_escenario_fgt()
     ipsec_n = colectores.SYSLOG.inyectar(L)
+    # 4) guardar un snapshot en el historial (llena Historial)
+    try:
+        inc = VIVO.snapshot().get("incidentes", [])
+        nube.guardar_incidentes(inc, fuente="demo")
+    except Exception:
+        pass
     return jsonify({"ok": True, "modo": "demo",
                     "eventos_panel": main_ev, "escenarios": len(escenarios),
                     "ipsec_inyectadas": ipsec_n, "ips": ips})
+
+
+@app.route("/api/atacar_real", methods=["POST"])
+def api_atacar_real():
+    """Lanza un ataque REAL contra el FortiGate propio desde esta misma máquina
+    (Cyber4 corre en tu Mac, que SÍ alcanza el FGT). Autorizado: equipo propio.
+    Ejecuta fuerza bruta de login + escaneo de puertos en segundo plano."""
+    import threading, socket, ssl, urllib.request, urllib.parse, random
+    d = request.get_json(force=True, silent=True) or {}
+    host = (d.get("host") or "192.168.15.1").strip()
+    puerto = int(d.get("puerto", 4443))
+    usuario = (d.get("usuario") or "admin").strip()
+
+    def _correr():
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        # 1) fuerza bruta de login de admin (HTTPS)
+        url = f"https://{host}:{puerto}/logincheck"
+        for i in range(10):
+            try:
+                body = urllib.parse.urlencode(
+                    {"username": usuario, "secretkey": f"ClaveMala_{random.randint(1000,9999)}_{i}"}
+                ).encode()
+                req = urllib.request.Request(url, data=body,
+                                             headers={"User-Agent": "Cyber4-Lab"})
+                urllib.request.urlopen(req, timeout=5, context=ctx).read()
+            except Exception:
+                pass
+        # 2) escaneo de puertos (reconocimiento)
+        for p in (22, 23, 80, 443, 4443, 500, 4500, 8080, 8443, 10443):
+            try:
+                s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                s.settimeout(2)
+                s.connect((host, p))
+                s.close()
+            except Exception:
+                pass
+
+    threading.Thread(target=_correr, daemon=True).start()
+    return jsonify({"ok": True, "host": host, "puerto": puerto,
+                    "mensaje": "Ataque real lanzado contra tu FortiGate (fuerza bruta + escaneo). "
+                               "Si el FGT reenvía los eventos por syslog, aparecerán como alertas."})
 
 
 @app.route("/api/ipsec/syslog/limpiar", methods=["POST"])

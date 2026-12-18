@@ -458,6 +458,7 @@ esxcli system syslog reload</pre>
     </div>
     <div class=row style="margin-top:4px">
       <button id=btnFgt onclick="fgtMonitor()" style='display:inline-flex;align-items:center;gap:7px'><svg viewBox='0 0 24 24' width=14 height=14 fill=none stroke=currentColor stroke-width=1.9 stroke-linecap=round stroke-linejoin=round><path d='M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z' /></svg>Monitorear FortiGate</button>
+      <button id=btnAtacar onclick="atacarReal()" title="Cyber4 lanza un ataque REAL contra tu propio FortiGate desde esta máquina (autorizado)" style="background:linear-gradient(90deg,#ff5d6e,#ff8a5d);color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:7px"><svg viewBox='0 0 24 24' width=14 height=14 fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round><circle cx=12 cy=12 r=9 /><path d='M12 7v5l3 2' /></svg>Atacar mi FortiGate (real)</button>
       <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut)"><input type=checkbox id=fgtAuto style="width:auto"> auto-refresco (10s)</label>
       <span id=msgFgt class=msg></span></div>
     <div id=fgtTuneles style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap"></div>
@@ -558,6 +559,18 @@ async function fgtMonitor(){const host=q('#fgtHost').value.trim(),token=q('#fgtT
   const on=q('#fgtAuto')&&q('#fgtAuto').checked;
   if(on&&!fgtTimer)fgtTimer=setInterval(fgtMonitor,10000);
   if(!on&&fgtTimer){clearInterval(fgtTimer);fgtTimer=null;}}
+async function atacarReal(){const b=q('#btnAtacar');const host=q('#fgtHost').value.trim()||'192.168.15.1';
+  const puerto=q('#fgtPort').value||4443;
+  if(!confirm('Cyber4 lanzará un ataque REAL (fuerza bruta de login + escaneo de puertos) contra TU FortiGate '+host+':'+puerto+'.\n\nSolo para tu propio equipo autorizado. ¿Continuar?'))return;
+  if(b){b.disabled=true;b.style.opacity=.6;}
+  setMsg('#msgFgt','<span class=spin></span>Atacando '+esc(host)+'… (fuerza bruta + escaneo)');
+  try{const r=await fetch('/api/atacar_real',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({host,puerto,usuario:'admin'})});const d=await r.json();
+    setMsg('#msgFgt', d.ok?('🎯 '+esc(d.mensaje)):('Error: '+esc(d.error||'')));
+    // tras el ataque, monitorea para ver si el FGT reenvió algo
+    if(q('#fgtToken').value){setTimeout(fgtMonitor,6000);}
+  }catch(e){setMsg('#msgFgt','Error de red: '+e,true);}
+  if(b){b.disabled=false;b.style.opacity=1;}}
 function bloquearApi(ip,btn){const host=q('#apiHost').value.trim(),usuario=q('#apiUser').value.trim();
   if(!host||!usuario){alert('Primero carga el estado en la pestaña API (host/usuario/clave).');return;}
   if(btn){btn.disabled=true;btn.textContent='Bloqueando…';}
