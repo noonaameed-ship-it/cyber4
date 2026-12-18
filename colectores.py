@@ -67,8 +67,18 @@ class ReceptorSyslog:
                         r"processing payload|outgoing plain packet|"
                         r"received packet|KA ", re.I)
 
+    # Tráfico normal de FortiGate (action=accept/start/close…) que inunda el buffer
+    # cuando se activa el logging de tráfico. Lo ignoramos: conservamos SOLO lo
+    # denegado (escaneos/ataques) y todos los eventos (login, VPN, sistema).
+    _FGT_TRAFICO = re.compile(r'type="?traffic"?', re.I)
+    _FGT_DENEGADO = re.compile(r'action="?(deny|block|drop|blocked)"?', re.I)
+
     def _aceptar(self, linea):
-        return not self._RUIDO.search(linea)
+        if self._RUIDO.search(linea):
+            return False
+        if self._FGT_TRAFICO.search(linea) and not self._FGT_DENEGADO.search(linea):
+            return False   # tráfico normal (accept): ruido, no ataque
+        return True
 
     def _loop(self):
         while self.activo:
