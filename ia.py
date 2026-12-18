@@ -17,6 +17,9 @@ _COLS = ["peticiones", "rutas_unicas", "errores", "ataques"]
 
 
 def features_por_ip(df):
+    import pandas as pd
+    if df is None or len(df) == 0 or "ip" not in df.columns:
+        return pd.DataFrame(columns=["ip"] + _COLS)
     return df.groupby("ip").agg(
         peticiones=("ruta", "size"),
         rutas_unicas=("ruta", "nunique"),

@@ -35,12 +35,23 @@ def fmt_rango(df):
 def empaquetar(df, inc, procesados=None, m=None):
     """Arma el diccionario de datos del dashboard a partir de un df ya analizado.
     Reutilizado por el monitoreo en vivo (sin archivo ni métricas etiquetadas)."""
+    import pandas as pd
+    _COLS_BASE = ["fecha", "ip", "metodo", "ruta", "codigo", "ua", "servidor", "categoria"]
+    if df is None or len(df) == 0:
+        df = pd.DataFrame(columns=_COLS_BASE)
+    for _c in _COLS_BASE:
+        if _c not in df.columns:
+            df[_c] = [] if len(df) == 0 else None
     _, anomalas = ia.detectar_anomalias(df)
     if procesados is None:
         procesados = len(df)
-    atk = df[df.categoria != "normal"]
-    serie = atk.set_index("fecha").resample("1D").size()
-    timeline = [[d.strftime("%d %b"), int(v)] for d, v in serie.items() if v > 0]
+    vacio = len(df) == 0
+    atk = df[df.categoria != "normal"] if not vacio else df
+    if not vacio and "fecha" in atk.columns and len(atk):
+        serie = atk.set_index("fecha").resample("1D").size()
+        timeline = [[d.strftime("%d %b"), int(v)] for d, v in serie.items() if v > 0]
+    else:
+        timeline = []
     incidentes = []
     for i in inc:
         incidentes.append({
