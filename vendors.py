@@ -103,6 +103,12 @@ def _fortigate(linea):
         if pinta_login and fallo and not exito:
             cat = "auth_fallida"
             puerto = puerto or "22"
+    # tráfico BLOQUEADO contra el propio firewall (local-in = sondeo/escaneo real)  (T1046)
+    if cat == "informativo" and "traffic" in d.get("type", "").lower():
+        subt = d.get("subtype", "").lower()
+        if accion in ("deny", "block", "drop", "blocked") and "local" in subt:
+            cat = "escaneo_vpn"
+            puerto = d.get("dstport", "") or puerto
     if cat == "informativo":
         return None
     return _ev(hora, ip, puerto, cat, msg or linea.strip(), "fortigate")
