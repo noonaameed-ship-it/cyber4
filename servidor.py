@@ -228,13 +228,9 @@ def api_syslog_demo():
     return jsonify({"ok": True, "inyectadas": n})
 
 
-@app.route("/api/ipsec/syslog/escenario", methods=["POST"])
-def api_syslog_escenario():
-    """Escenario de ataque REALISTA para presentar: una campaña coordinada contra
-    el FortiGate que enciende las 5 técnicas MITRE, la kill-chain, el top de IPs y
-    los incidentes críticos. Pasa por el MISMO motor de detección real (nada se
-    'pinta' a mano): es una reproducción con formato de log auténtico."""
-    import colectores
+def _lineas_escenario_fgt():
+    """Genera las líneas de una campaña de ataque realista (formato de log
+    auténtico) contra el FortiGate: 5 técnicas MITRE + multivendor."""
     from datetime import datetime, timedelta
     base = datetime.now()
     def t(seg):
@@ -245,41 +241,73 @@ def api_syslog_escenario():
     def fgt(seg, **kv):
         campos = " ".join(f'{k}="{v}"' for k, v in kv.items())
         L.append(f'date={fecha} time={t(seg)} devname="FGT-OFI" devid="FG100ETK19023368" {campos}')
-
     # 1) Reconocimiento / escaneo de puertos VPN  (T1046)
     for i, p in enumerate((500, 4500, 4443, 10443, 443)):
-        fgt(i, type="utm", subtype="anomaly", level="warning",
-            logdesc="Anomaly detected", attack="tcp_port_scan",
-            action="detected", srcip=A, dstport=p,
+        fgt(i, type="utm", subtype="anomaly", level="warning", logdesc="Anomaly detected",
+            attack="tcp_port_scan", action="detected", srcip=A, dstport=p,
             msg=f"port scan on {p}/tcp from {A}")
     # 2) Fuerza bruta de login de admin  (T1110)
     for i in range(12):
         fgt(6 + i, logid="0100032002", type="event", subtype="system", level="alert",
-            logdesc="Admin login failed", action="login", status="failed",
-            user="admin", srcip=A, method="https",
-            msg=f"Administrator admin login failed from {A}")
+            logdesc="Admin login failed", action="login", status="failed", user="admin",
+            srcip=A, method="https", msg=f"Administrator admin login failed from {A}")
     # 3) Exploit: payload IKE malformado  (T1190)
     for i in range(3):
-        fgt(20 + i, type="event", subtype="vpn", level="error",
-            logdesc="IPsec phase1 error", action="negotiate", status="failure",
-            remip=A, msg="invalid payload malformed, possible exploit attempt")
+        fgt(20 + i, type="event", subtype="vpn", level="error", logdesc="IPsec phase1 error",
+            action="negotiate", status="failure", remip=A,
+            msg="invalid payload malformed, possible exploit attempt")
     # 4) Peer IPsec no autorizado  (T1133)
     for i in range(4):
-        fgt(24 + i, type="event", subtype="vpn", level="error",
-            logdesc="IPsec negotiate error", action="negotiate", status="failure",
-            remip=B, msg="unknown gateway, invalid peer tried to connect")
+        fgt(24 + i, type="event", subtype="vpn", level="error", logdesc="IPsec negotiate error",
+            action="negotiate", status="failure", remip=B,
+            msg="unknown gateway, invalid peer tried to connect")
     # 5) Denegación de servicio: negociación IKE fallida en ráfaga  (T1499)
     for i in range(8):
-        fgt(28 + i, type="event", subtype="vpn", level="error",
-            logdesc="IPsec phase1 error", action="negotiate", status="failure",
-            remip=C, msg="no SA proposal chosen, repeated negotiation flood")
+        fgt(28 + i, type="event", subtype="vpn", level="error", logdesc="IPsec phase1 error",
+            action="negotiate", status="failure", remip=C,
+            msg="no SA proposal chosen, repeated negotiation flood")
     # Multivendor: el mismo atacante visto por otros equipos (demuestra correlación)
     L.append(f'<28>Dec 17 {t(10)} MK-SIE ipsec,error phase1 negotiation failed {A}[500]')
     L.append(f'<38>Dec 17 {t(12)} SW-ARUBA-CX sshd: Failed password for admin from {A} port 50022')
     L.append(f'1,{fecha}/{t(14)},001801,THREAT,vulnerability,10,,,,{A},10.0.0.5,,deny,brute-force attempt')
+    return L, [A, B, C]
 
+
+@app.route("/api/ipsec/syslog/escenario", methods=["POST"])
+def api_syslog_escenario():
+    """Inyecta la campaña de ataque IPsec por el motor de detección real."""
+    import colectores
+    L, ips = _lineas_escenario_fgt()
     n = colectores.SYSLOG.inyectar(L)
-    return jsonify({"ok": True, "inyectadas": n, "ips": [A, B, C]})
+    return jsonify({"ok": True, "inyectadas": n, "ips": ips})
+
+
+@app.route("/api/demo_total", methods=["POST", "GET"])
+def api_demo_total():
+    """UN clic que LLENA TODO para presentar: pone el dashboard en modo DEMO,
+    lanza TODOS los escenarios de ataque en el motor principal (Resumen, Mapa,
+    Tráfico web, Triaje, Campaña, MITRE) e inyecta la campaña IPsec. Todo pasa
+    por los motores de detección reales."""
+    import colectores, motor_vivo
+    # 1) modo DEMO para que el dashboard principal muestre los datos
+    try:
+        VIVO.modo_demo()
+    except Exception:
+        VIVO.sim_on = True
+    # 2) lanzar TODOS los escenarios de ataque (llena el panel principal)
+    escenarios = []
+    for esc in motor_vivo.ATAQUES:
+        try:
+            escenarios.append(VIVO.simular(esc, 4))
+        except Exception:
+            pass
+    main_ev = sum(e.get("eventos", 0) for e in escenarios)
+    # 3) inyectar la campaña IPsec (llena la página VPN/IPsec)
+    L, ips = _lineas_escenario_fgt()
+    ipsec_n = colectores.SYSLOG.inyectar(L)
+    return jsonify({"ok": True, "modo": "demo",
+                    "eventos_panel": main_ev, "escenarios": len(escenarios),
+                    "ipsec_inyectadas": ipsec_n, "ips": ips})
 
 
 @app.route("/api/ipsec/syslog/limpiar", methods=["POST"])

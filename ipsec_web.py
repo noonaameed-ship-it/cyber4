@@ -513,8 +513,8 @@ async function syslogOff(){if(sysTimer){clearInterval(sysTimer);sysTimer=null;}
 async function syslogDemo(){await fetch('/api/ipsec/syslog/demo',{method:'POST'});
   if(!sysTimer){sysTimer=setInterval(syslogPoll,2500);}syslogPoll();}
 async function syslogEscenario(){const b=q('#btnEscenario');if(b){b.disabled=true;b.style.opacity=.6;}
-  try{const r=await fetch('/api/ipsec/syslog/escenario',{method:'POST'});const d=await r.json();
-    setMsg('#msgSyslog','⚡ Ataque lanzado · '+(d.inyectadas||0)+' eventos reales inyectados ('+((d.ips||[]).join(', '))+')');
+  try{const r=await fetch('/api/demo_total',{method:'POST'});const d=await r.json();
+    setMsg('#msgSyslog','⚡ Ataque lanzado · '+(d.ipsec_inyectadas||0)+' eventos IPsec + '+(d.eventos_panel||0)+' en el panel ('+((d.ips||[]).join(', '))+'). Todo el dashboard se llenó.');
   }catch(e){setMsg('#msgSyslog','Error al lanzar escenario: '+e,true);}
   if(!sysTimer){sysTimer=setInterval(syslogPoll,2500);}syslogPoll();
   if(b){b.disabled=false;b.style.opacity=1;}}

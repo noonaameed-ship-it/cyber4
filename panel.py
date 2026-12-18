@@ -123,7 +123,7 @@ def registrar(app, vivo):
 
     @app.route("/api/panel")
     def api_panel():
-        real = not getattr(vivo, "simular", True)
+        real = not getattr(vivo, "sim_on", True)
         data = _snapshot_real() if real else vivo.snapshot()
         geo = geoip.puntos_de_incidentes(data.get("incidentes", []))
         try:
@@ -144,7 +144,7 @@ def registrar(app, vivo):
                 vivo.modo_real()
             else:
                 vivo.modo_demo()
-        return jsonify({"modo": "demo" if getattr(vivo, "simular", True) else "real"})
+        return jsonify({"modo": "demo" if getattr(vivo, "sim_on", True) else "real"})
 
     @app.route("/api/inventario", methods=["GET", "POST"])
     def api_inventario():
@@ -893,14 +893,17 @@ function pintarModo(){const b=ce('modoBtn'),ban=ce('modoBanner'),real=MODO==='re
   if(ban){ban.style.display='block';
     if(real){ban.style.background='#0e2a20';ban.style.color='#8ff0c4';ban.innerHTML='● <b>MODO REAL</b> — solo datos de tus equipos (syslog/SSH). Nada simulado. Si no llegan logs, los contadores están en cero. Conecta tus equipos en <b>VPN / IPsec → Syslog</b>.';}
     else{ban.style.background='#2a2410';ban.style.color='#ffd79a';ban.innerHTML='● <b>MODO DEMO</b> — datos simulados para presentación. Cambia a <b>REAL</b> (arriba) para ver solo tus equipos.';}}
-  const sb=ce('simBtn');if(sb)sb.style.display=real?'none':'';}
+  const sb=ce('simBtn');if(sb)sb.style.display='';}
 function toggleModo(){const nuevo=MODO==='demo'?'real':'demo';
   if(nuevo==='real'&&!confirm('Cambiar a MODO REAL: se apaga el tráfico simulado y el panel mostrará SOLO datos reales de tus equipos (vía syslog/SSH). ¿Continuar?'))return;
   fetch('/api/modo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({modo:nuevo})}).then(r=>r.json()).then(d=>{MODO=d.modo;pintarModo();prev={proc:0,atk:0,inc:0,crit:0};epsN=[];epsA=[];hist={pet:[],atk:[],inc:[]};tick();});}
 function toggleFs(){try{if(document.fullscreenElement){document.exitFullscreen();}else{document.documentElement.requestFullscreen();}}catch(e){}}
 function simularAtaque(){const b=ce('simBtn');if(b){b.classList.add('on');setTimeout(()=>b.classList.remove('on'),900);}
-  fetch('/api/simular?intensidad=3').then(r=>r.json()).then(d=>{if(sndOn)alarma();setTimeout(tick,300);
-    const t=ce('tickerIn');/* refresco inmediato */}).catch(()=>{});}
+  /* LLENA TODO: lanza los ataques en el motor principal + la campaña IPsec y pasa a modo DEMO */
+  fetch('/api/demo_total',{method:'POST'}).then(r=>r.json()).then(d=>{
+    MODO='demo';pintarModo();if(sndOn)alarma();
+    prev={proc:0,atk:0,inc:0,crit:0};setTimeout(tick,250);setTimeout(tick,1200);
+  }).catch(()=>{});}
 function mitreMap(){const m={};(D.web.mitre||[]).forEach(x=>m[x.tecnica]=[x.nombre,x.desc]);return m;}
 /* ===== Kill-chain: reconstruye la secuencia del ataque sobre fases MITRE ===== */
 const KC_PHASES=[

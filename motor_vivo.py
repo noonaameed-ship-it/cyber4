@@ -47,7 +47,7 @@ class MotorVivo:
         self.eventos = []
         self.maxlen = maxlen
         self.lock = threading.Lock()
-        self.simular = True            # DEMO: genera tráfico simulado; REAL: apagado
+        self.sim_on = True            # DEMO: genera tráfico simulado; REAL: apagado
         self.corriendo = False
         self._sembrar()
 
@@ -86,16 +86,16 @@ class MotorVivo:
 
     def _loop(self):
         while self.corriendo:
-            if self.simular:
+            if self.sim_on:
                 self._tick()
             time.sleep(1.5)
 
     def modo_demo(self):
-        self.simular = True
+        self.sim_on = True
 
     def modo_real(self):
         """Apaga el simulador y limpia el tráfico simulado (datos reales solamente)."""
-        self.simular = False
+        self.sim_on = False
         with self.lock:
             self.eventos = []
 
