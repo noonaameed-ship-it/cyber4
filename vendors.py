@@ -83,6 +83,13 @@ def _fortigate(linea):
             cat = "negociacion_fallida"
         elif status in ("failure", "error") or re.search(r"fail|error", low):
             cat = "negociacion_fallida"
+    # escaneo de puertos / anomalía de red  (T1046)
+    if cat == "informativo" and \
+            (re.search(r"port.?scan|scan detected|tcp_port_scan|port sweep|anomaly", low)
+             or "anomaly" in d.get("subtype", "").lower()
+             or "scan" in d.get("attack", "").lower()):
+        cat = "escaneo_vpn"
+        puerto = d.get("dstport", "") or puerto
     # intentos de login (admin / SSL-VPN) por fuerza bruta.
     # Capturamos el fallo por acción, por estado o por el propio logdesc,
     # sin marcar los login NORMALes ("Authentication logon", status=logon/success).
