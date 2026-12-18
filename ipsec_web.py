@@ -561,11 +561,14 @@ async function fgtMonitor(){const host=q('#fgtHost').value.trim(),token=q('#fgtT
   if(!on&&fgtTimer){clearInterval(fgtTimer);fgtTimer=null;}}
 async function atacarReal(){const b=q('#btnAtacar');const host=q('#fgtHost').value.trim()||'192.168.15.1';
   const puerto=q('#fgtPort').value||4443;
-  if(!confirm('Cyber4 lanzará un ataque REAL (fuerza bruta de login + escaneo de puertos) contra TU FortiGate '+host+':'+puerto+'.\n\nSolo para tu propio equipo autorizado. ¿Continuar?'))return;
+  const gateway=prompt('Gateway SSL-VPN de tu FortiClient (IP:puerto) — ahí se genera el "SSL VPN login fail" real.\nEjemplo: 186.96.185.79:7200','186.96.185.79:7200');
+  if(gateway===null)return;
+  const vpn_user=prompt('Tu usuario de VPN (para que el intento sea realista):','p.suazo')||'p.suazo';
+  if(!confirm('Cyber4 lanzará un ataque REAL (fuerza bruta de login SSL-VPN + escaneo) contra TU FortiGate.\n\nGateway SSL-VPN: '+gateway+'\nSolo equipo propio autorizado. ¿Continuar?'))return;
   if(b){b.disabled=true;b.style.opacity=.6;}
-  setMsg('#msgFgt','<span class=spin></span>Atacando '+esc(host)+'… (fuerza bruta + escaneo)');
+  setMsg('#msgFgt','<span class=spin></span>Atacando el SSL-VPN '+esc(gateway)+'… (fuerza bruta + escaneo)');
   try{const r=await fetch('/api/atacar_real',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({host,puerto,usuario:'admin'})});const d=await r.json();
+      body:JSON.stringify({host,puerto,usuario:'admin',gateway,vpn_user})});const d=await r.json();
     setMsg('#msgFgt', d.ok?('🎯 '+esc(d.mensaje)):('Error: '+esc(d.error||'')));
     // tras el ataque, monitorea para ver si el FGT reenvió algo
     if(q('#fgtToken').value){setTimeout(fgtMonitor,6000);}

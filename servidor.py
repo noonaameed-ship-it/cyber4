@@ -326,6 +326,8 @@ def api_atacar_real():
     host = (d.get("host") or "192.168.15.1").strip()
     puerto = int(d.get("puerto", 4443))
     usuario = (d.get("usuario") or "admin").strip()
+    gateway = (d.get("gateway") or "").strip()   # SSL-VPN público, p.ej. 186.96.185.79:7200
+    vpn_user = (d.get("vpn_user") or "p.suazo").strip()
 
     def _post(url, datos):
         ctx = ssl.create_default_context()
@@ -344,12 +346,18 @@ def api_atacar_real():
         for i in range(8):
             _post(f"https://{host}:{puerto}/logincheck",
                   {"username": usuario, "secretkey": f"ClaveMala_{random.randint(1000,9999)}_{i}"})
-        # 2) fuerza bruta de SSL-VPN (evento de USUARIO — el que tu FGT SÍ reenvía)
-        #    probamos el puerto del admin y los puertos típicos de SSL-VPN
-        for pv in {puerto, 443, 10443}:
-            for i in range(6):
-                _post(f"https://{host}:{pv}/remote/logincheck",
-                      {"ajax": "1", "username": f"user{i}",
+        # 2) fuerza bruta de SSL-VPN en el GATEWAY PÚBLICO (evento de usuario que el
+        #    FGT SÍ reenvía). Golpeamos el portal SSL-VPN con el usuario real y
+        #    contraseñas malas → "SSL VPN login fail".
+        destinos = []
+        if gateway:
+            destinos.append(gateway if ":" in gateway else f"{gateway}:443")
+        for pv in (443, 10443, puerto):
+            destinos.append(f"{host}:{pv}")
+        for dst in destinos:
+            for i in range(8):
+                _post(f"https://{dst}/remote/logincheck",
+                      {"ajax": "1", "username": vpn_user,
                        "credential": f"MalaClave_{random.randint(1000,9999)}", "realm": ""})
         # 3) escaneo de puertos (reconocimiento)
         for p in (22, 23, 80, 443, 4443, 500, 4500, 8080, 8443, 10443):
