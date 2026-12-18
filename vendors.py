@@ -73,8 +73,9 @@ def _fortigate(linea):
     if es_vpn:
         if re.search(r"malform|invalid payload|parse|notify.*invalid", low):
             cat = "exploit_malformado"
-        elif re.search(r"psk|pre-?shared|authentication|peer.?auth|xauth", low) and \
-                re.search(r"fail|error|mismatch|invalid", low + status):
+        elif re.search(r"psk|pre-?shared|authentication|peer.?auth|xauth|"
+                       r"ssl.?vpn login|ssl-login|login fail|user failed", low) and \
+                re.search(r"fail|error|mismatch|invalid|denied|permission", low + status):
             cat = "auth_fallida"
         elif re.search(r"unknown gateway|invalid peer|no matching gateway|peer.*not", low):
             cat = "peer_no_autorizado"
